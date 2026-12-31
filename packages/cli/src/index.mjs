@@ -371,7 +371,7 @@ export function custom(given) {
         uses: content.filter((c) => c.f !== f).reduce((n, c) => n + (c.text.match(new RegExp(`<${name}[\\s/>]`, 'g')) ?? []).length, 0),
         animated: /@keyframes|animation\s*:|transition\s*:|requestAnimationFrame|\.animate\(/.test(whole),
         reducedMotion: /prefers-reduced-motion/.test(whole),
-        literals: literals.filter((i) => [rel(f), ...sheets.map(rel)].includes(i.file)).length,
+        literals: literals.filter((i) => [f, ...sheets].map((p) => rel(p)).includes(i.file)).length,
         alsoIn: [],
       });
     }

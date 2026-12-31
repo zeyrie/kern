@@ -162,8 +162,10 @@ test('custom lists the components a page has added, with what a reviewer needs t
   const dir = project('custom');
   fs.mkdirSync(path.join(dir, 'src/components'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src/content.mdx'), "import Orbit from './components/Orbit.tsx';\n\n<Orbit client:visible />\n\n<Orbit client:visible />\n");
-  fs.writeFileSync(path.join(dir, 'src/components/Orbit.tsx'), "// Two bodies circling: shows why the period grows with distance.\n// The kit has no free-form animation.\nimport './orbit.css';\nexport default function Orbit() {\n  return <div className=\"orbit\" />;\n}\n");
+  fs.writeFileSync(path.join(dir, 'src/components/Orbit.tsx'), "// Two bodies circling: shows why the period grows with distance.\n// The kit has no free-form animation.\nimport './orbit.css';\nimport './orbit-more.css';\nexport default function Orbit() {\n  return <div className=\"orbit\" />;\n}\n");
   fs.writeFileSync(path.join(dir, 'src/components/orbit.css'), '.orbit {\n  color: #ff0000;\n  animation: spin 2s linear infinite;\n}\n');
+  // A second stylesheet: its literals count too.
+  fs.writeFileSync(path.join(dir, 'src/components/orbit-more.css'), '.orbit {\n  background: #00ff00;\n}\n');
   const list = kernIn(dir, 'custom', '--json').json();
   assert.equal(list.length, 1);
   const [c] = list;
@@ -174,7 +176,7 @@ test('custom lists the components a page has added, with what a reviewer needs t
   assert.match(c.about, /^Two bodies circling.*free-form animation\.$/);
   assert.equal(c.animated, true);
   assert.equal(c.reducedMotion, false);
-  assert.equal(c.literals, 1);
+  assert.equal(c.literals, 2);
   assert.match(kernIn(dir, 'custom').out, /NO reduced-motion state/);
 });
 
