@@ -1,0 +1,204 @@
+---
+// Lanes: a timeline for several actors at once, drawn like a Gantt chart. Each lane is one
+// actor's row on a shared time axis, so the reader sees who works in parallel, who waits,
+// and when. A span is a bar placed by its start and end; a waiting span is outlined and
+// hatched; a mark is a dot at a moment; a guide is a dashed line down through every lane.
+// The axis under the lanes puts a tick every `step` minutes, as clock times when `clock`
+// gives the time at 0. A `key` under the axis says what the colours, the hatching and the
+// dots mean, so short bars need no label of their own. A mark can point at another lane
+// (`to`): a thin line runs from its dot to that lane and ends in a ring there, which shows
+// who an actor turned to at that moment (on narrow figures only the ring is drawn). Hovering a bar or a dot shows its
+// times. The figure is static on purpose: a reader compares lanes by looking up and down,
+// which a moving chart would only interrupt. The server render is the whole chart, and
+// when the figure is narrow each name sits above its track instead of beside it.
+import type { Tone } from '../scene/Scene.tsx';
+import './lanes.css';
+
+export interface LanesProps {
+  /** The figure's title, in a bar at the top of its frame like every other figure: 'Fig. 3 — …'. */
+  title?: string;
+  /** The time axis, in minutes from the start. */
+  axis: { to: number; step: number; clock?: string /* 'HH:MM' at 0: ticks then show clock times */ };
+  lanes: {
+    name: string; // 'Lead · Opus'
+    detail?: string; // quieter second line
+    spans: { from: number; to: number; label?: string; tone?: Tone; wait?: boolean }[];
+    // A point event on the lane, e.g. 'questions'. `to` names the lane it turns to.
+    marks?: { at: number; label: string; to?: string }[];
+  }[];
+  guides?: { at: number; label: string }[]; // vertical lines across every lane, e.g. 'Wave 2'
+  /** What the bars and dots mean, shown under the axis: a tone, a waiting bar, or a mark. */
+  key?: { label: string; tone?: Tone; wait?: boolean; mark?: boolean }[];
+}
+
+interface Props extends LanesProps {}
+
+const { title, axis, lanes, guides = [], key = [] } = Astro.props;
+const end = Math.max(axis.to, 1e-9);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** A moment as a fraction of the axis, 0 to 1. */
+const frac = (v: number) => clamp(v, 0, end) / end;
+const pos = (v: number) => frac(v).toFixed(4);
+const num = (v: number) => String(Number(v.toFixed(2)));
+
+/** Minutes after `clock` (HH:MM at 0), as HH:MM, wrapped at midnight. */
+const clockTime = (minutes: number) => {
+  const match = axis.clock ? /^(\d{1,2}):(\d{2})$/.exec(axis.clock.trim()) : null;
+  if (!match) return '';
+  const total = (((Number(match[1]) * 60 + Number(match[2]) + Math.round(minutes)) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+const timeText = (minutes: number) => clockTime(minutes) || `${num(minutes)} min`;
+const rangeText = (from: number, to: number) => {
+  const a = clockTime(from);
+  const b = clockTime(to);
+  return a && b ? `${a} to ${b}` : `${num(from)} to ${num(to)} min`;
+};
+
+/** What a lane is doing in a span, in words: its label, or that it is waiting or working. */
+const spanState = (span: { label?: string; wait?: boolean }) =>
+  span.wait ? (span.label ? `${span.label}, waiting` : 'waiting') : span.label ?? 'working';
+const laneTitle = (lane: { name: string; detail?: string }) => `${lane.name}${lane.detail ? ` (${lane.detail})` : ''}`;
+
+// One tick every `step` minutes, from 0 up to the end of the axis.
+const ticks: number[] = [];
+if (axis.step > 0) for (let k = 0; k * axis.step <= end + 1e-9; k++) ticks.push(Number((k * axis.step).toFixed(6)));
+
+// A mark that points at another lane is drawn as one segment in every lane from its own to that one.
+const links = lanes.flatMap((lane, from) =>
+  (lane.marks ?? []).flatMap((mark) => {
+    const to = mark.to === undefined ? -1 : lanes.findIndex((other) => other.name === mark.to);
+    return to < 0 || to === from ? [] : [{ at: mark.at, from, to, label: mark.label }];
+  }),
+);
+/** The part of a link that crosses lane `i`: where it starts, passes through, or ends. */
+const linkParts = (i: number) =>
+  links.flatMap((link) => {
+    const [lo, hi] = [Math.min(link.from, link.to), Math.max(link.from, link.to)];
+    if (i < lo || i > hi) return [];
+    const up = link.to < link.from;
+    const part = i === link.from ? 'start' : i === link.to ? 'end' : 'through';
+    return [{ at: link.at, part, up }];
+  });
+
+/** A label centred on its mark stays inside the track when the mark is near either edge. */
+const edgeAlign = (v: number, near: number) => (v < near ? 'start' : v > 1 - near ? 'end' : 'middle');
+---
+
+<div class="kern-lanes" data-kern-enter>
+  {title && <p class="kern-tag kern-lanes-head">{title}</p>}
+  {
+    guides.length > 0 && (
+      <div class="kern-lanes-guide-labels" aria-hidden="true">
+        <span class="kern-lanes-guide-spacer" />
+        <div class="kern-lanes-guide-track">
+          {guides.map((guide) => (
+            <span
+              class="kern-tag kern-lanes-guide-label"
+              data-kern-fit
+              data-align={frac(guide.at) > 0.86 ? 'end' : 'start'}
+              style={`--kern-at: ${pos(guide.at)}`}
+            >
+              {guide.label}
+            </span>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  <ul class="kern-lanes-list">
+    {
+      lanes.map((lane) => (
+        <li class="kern-lanes-lane">
+          {lane.spans.map((span) => (
+            <span class="kern-sr">
+              <span>{`${laneTitle(lane)}: ${rangeText(span.from, span.to)}, ${spanState(span)}. `}</span>
+            </span>
+          ))}
+          {lane.marks?.map((mark) => (
+            <span class="kern-sr">
+              <span>{`${laneTitle(lane)}: ${mark.label} at ${timeText(mark.at)}${mark.to ? `, to ${mark.to}` : ''}. `}</span>
+            </span>
+          ))}
+
+          <span class="kern-lanes-name" aria-hidden="true">
+            <span class="kern-lanes-actor" data-kern-fit>
+              {lane.name}
+            </span>
+            {lane.detail && <span class="kern-lanes-detail">{lane.detail}</span>}
+          </span>
+
+          <span class="kern-lanes-track" aria-hidden="true">
+            <span class="kern-lanes-track-inner">
+              {lane.spans.map((span) => (
+                <span
+                  class="kern-lanes-span"
+                  data-tone={span.tone}
+                  data-wait={span.wait || undefined}
+                  style={`--kern-from: ${pos(span.from)}; --kern-to: ${pos(span.to)}`}
+                  title={`${rangeText(span.from, span.to)} · ${spanState(span)} · ${num(span.to - span.from)} min`}
+                >
+                  {span.label && (
+                    <span class="kern-tag kern-lanes-span-label" data-kern-fit>
+                      {span.label}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </span>
+            {lane.marks?.map((mark) => (
+              <span class="kern-lanes-mark" data-align={edgeAlign(frac(mark.at), 0.12)} data-linked={links.some((link) => link.from === lanes.indexOf(lane) && link.at === mark.at) || undefined} style={`--kern-at: ${pos(mark.at)}`}>
+                <span class="kern-tag kern-lanes-mark-label" data-kern-fit>
+                  {mark.label}
+                </span>
+                <span class="kern-lanes-mark-dot" title={`${mark.label} at ${timeText(mark.at)}`} />
+              </span>
+            ))}
+            {guides.map((guide) => (
+              <span class="kern-lanes-guide-line" style={`--kern-at: ${pos(guide.at)}`} />
+            ))}
+            {linkParts(lanes.indexOf(lane)).map((link) => (
+              <span class="kern-lanes-link" data-part={link.part} data-up={link.up || undefined} style={`--kern-at: ${pos(link.at)}`} />
+            ))}
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <div class="kern-lanes-axis" aria-hidden="true">
+    <span class="kern-lanes-axis-spacer" />
+    <div class="kern-lanes-axis-track">
+      {
+        ticks.map((tick) => {
+          const v = frac(tick);
+          return (
+            <span class="kern-lanes-tick" data-align={edgeAlign(v, 0.06)} style={`--kern-at: ${pos(tick)}`}>
+              <span class="kern-tag kern-lanes-tick-label" data-kern-fit>
+                {clockTime(tick) || `${num(tick)} min`}
+              </span>
+            </span>
+          );
+        })
+      }
+    </div>
+  </div>
+
+  {
+    key.length > 0 && (
+      <ul class="kern-lanes-key" aria-label="Key">
+        {key.map((item) => (
+          <li>
+            {item.mark ? (
+              <i class="kern-lanes-key-dot" aria-hidden="true" />
+            ) : (
+              <i class="kern-lanes-span kern-lanes-key-bar" data-tone={item.tone} data-wait={item.wait || undefined} aria-hidden="true" />
+            )}
+            <span class="kern-tag">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</div>

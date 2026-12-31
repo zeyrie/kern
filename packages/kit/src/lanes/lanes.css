@@ -1,0 +1,459 @@
+/* Lanes. A framed chart: the name column beside each track on wide figures, above it when
+   the figure itself is narrow. Every colour and size comes from the theme tokens. */
+
+.kern-lanes {
+  /* Fills are the page tinted with the text colour, so each one moves towards the ink in
+     either scheme, and a label in the canvas colour keeps its contrast on every fill. */
+  --kern-lanes-fill: color-mix(in oklab, var(--color-data-1) 75%, var(--color-text-primary));
+  --kern-lanes-ink: var(--color-surface-canvas);
+  --kern-lanes-name: 11rem;
+  --kern-lanes-gap: var(--space-3);
+  /* The mark label row, a gap, then the bar. */
+  --kern-lanes-row: calc(var(--leading-label) + var(--space-1) + var(--space-5));
+  container: kern-lanes / inline-size;
+  padding: var(--space-4);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+  overflow: hidden;
+}
+
+/* The title bar, as on Scene, Gates and UnitGrid: it runs to the frame's edges. */
+.kern-lanes .kern-lanes-head {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-lanes :is(ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- Guides: labels over the tracks, a dashed line down each lane ---- */
+
+.kern-lanes-guide-labels {
+  display: grid;
+  grid-template-columns: var(--kern-lanes-name) minmax(0, 1fr);
+  column-gap: var(--kern-lanes-gap);
+  padding-bottom: var(--space-1);
+}
+
+.kern-lanes-guide-track {
+  position: relative;
+  height: var(--leading-label);
+}
+
+.kern-lanes .kern-lanes-guide-label {
+  position: absolute;
+  top: 0;
+  left: calc(var(--kern-at) * 100% + var(--space-1));
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kern-lanes .kern-lanes-guide-label[data-align='end'] {
+  left: calc(var(--kern-at) * 100% - var(--space-1));
+  translate: -100% 0;
+}
+
+.kern-lanes-guide-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--kern-at) * 100%);
+  z-index: 2;
+  width: 0;
+  border-left: var(--stroke-hairline) dashed var(--color-line-strong);
+  pointer-events: none;
+}
+
+/* ---- Lanes ---- */
+
+.kern-lanes-lane {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--kern-lanes-name) minmax(0, 1fr);
+  column-gap: var(--kern-lanes-gap);
+  align-items: stretch;
+}
+
+.kern-lanes-lane + .kern-lanes-lane {
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-lanes-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.kern-lanes-actor {
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: var(--ui-weight);
+  line-height: var(--leading-label);
+  letter-spacing: var(--ui-tracking);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kern-lanes-detail {
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+.kern-lanes-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--kern-lanes-row);
+}
+
+.kern-lanes-track-inner {
+  position: relative;
+  width: 100%;
+  height: var(--kern-lanes-row);
+}
+
+/* ---- Spans ---- */
+
+.kern-lanes-span {
+  position: absolute;
+  top: calc(var(--leading-label) + var(--space-1));
+  bottom: 0;
+  left: calc(var(--kern-from) * 100%);
+  width: calc((var(--kern-to) - var(--kern-from)) * 100%);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: var(--stroke-hairline);
+  background: var(--kern-lanes-fill);
+  container: kern-span / inline-size;
+}
+
+.kern-lanes-span[data-tone='accent'] {
+  background: var(--color-accent-ink);
+}
+
+.kern-lanes-span[data-tone='positive'] {
+  background: var(--color-status-positive);
+}
+
+.kern-lanes-span[data-tone='caution'] {
+  background: var(--color-status-caution);
+}
+
+.kern-lanes-span[data-tone='negative'] {
+  background: var(--color-status-negative);
+}
+
+.kern-lanes-span[data-tone='info'] {
+  background: var(--color-status-info);
+}
+
+.kern-lanes-span[data-tone='muted'] {
+  background: var(--color-text-muted);
+}
+
+/* Waiting: outlined and lightly hatched, with its label in the quieter ink. */
+.kern-lanes .kern-lanes-span[data-wait] {
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  background-color: var(--color-surface-raised);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-text-muted) 30%, transparent) 0 var(--stroke-hairline),
+    transparent var(--stroke-hairline) var(--space-1)
+  );
+}
+
+/* The label is shown only when its bar is wide enough to hold it; short bars go unlabelled. */
+.kern-lanes .kern-lanes-span-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-1);
+  color: var(--kern-lanes-ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* On hatching the label gets a plain chip behind it, so the lines do not run through it. */
+.kern-lanes .kern-lanes-span[data-wait] .kern-lanes-span-label {
+  flex: 0 1 auto;
+  margin-left: var(--space-1);
+  border-radius: var(--stroke-rule);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+}
+
+@container kern-span (max-width: 3.75rem) {
+  .kern-lanes-span-label {
+    display: none;
+  }
+}
+
+/* ---- Marks ---- */
+
+/* As tall as the row of bars and centred like it, wherever the name column makes the lane taller. */
+.kern-lanes-mark {
+  position: absolute;
+  top: 50%;
+  height: var(--kern-lanes-row);
+  translate: 0 -50%;
+  left: calc(var(--kern-at) * 100%);
+  z-index: 3;
+  width: 0;
+}
+
+/* Over the guides, on the surface colour, so a dashed guide never strikes through a label. */
+.kern-lanes .kern-lanes-mark-label {
+  position: absolute;
+  bottom: calc(var(--space-5) + var(--space-1));
+  left: 0;
+  translate: -50% 0;
+  padding-inline: var(--space-1);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kern-lanes-mark[data-align='start'] .kern-lanes-mark-label {
+  translate: 0 0;
+}
+
+.kern-lanes-mark[data-align='end'] .kern-lanes-mark-label {
+  translate: -100% 0;
+}
+
+.kern-lanes-mark-dot {
+  position: absolute;
+  bottom: calc(var(--space-5) - var(--space-2) / 2);
+  left: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+  box-shadow: 0 0 0 var(--stroke-hairline) var(--color-surface-raised);
+}
+
+/* A mark with a line to another lane keeps its label beside the line, not across it. */
+.kern-lanes-mark[data-linked] .kern-lanes-mark-label {
+  left: var(--space-1);
+  translate: 0 0;
+}
+
+.kern-lanes-mark[data-linked][data-align='end'] .kern-lanes-mark-label {
+  left: calc(-1 * var(--space-1));
+  translate: -100% 0;
+}
+
+/* ---- Links: a mark that turns to another lane ---- */
+
+/* One segment per lane crossed. Measured from the middle of the lane, where the row of bars
+   is centred: the bar's top edge is --kern-edge below the middle, and the bar is --space-5 tall. */
+.kern-lanes-link {
+  --kern-edge: calc((var(--leading-label) + var(--space-1) - var(--space-5)) / 2);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--kern-at) * 100%);
+  z-index: 3;
+  width: 0;
+  border-left: var(--stroke-hairline) solid var(--color-text-primary);
+  pointer-events: none;
+}
+
+/* It leaves the dot on its own lane's bar, upwards or downwards. */
+.kern-lanes-link[data-part='start'][data-up] {
+  bottom: calc(50% - var(--kern-edge));
+}
+
+.kern-lanes-link[data-part='start']:not([data-up]) {
+  top: calc(50% + var(--kern-edge));
+}
+
+/* And ends in a ring on the near edge of the other lane's bar, clear of the bar's label. */
+.kern-lanes-link[data-part='end'][data-up] {
+  top: calc(50% + var(--kern-edge) + var(--space-5));
+}
+
+.kern-lanes-link[data-part='end']:not([data-up]) {
+  bottom: calc(50% - var(--kern-edge));
+}
+
+.kern-lanes-link[data-part='end']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  translate: calc(-50% - var(--stroke-hairline) / 2) 0;
+  box-sizing: border-box;
+  border: var(--stroke-rule) solid var(--color-text-primary);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+}
+
+.kern-lanes-link[data-part='end'][data-up]::after {
+  top: 0;
+  translate: calc(-50% - var(--stroke-hairline) / 2) -50%;
+}
+
+.kern-lanes-link[data-part='end']:not([data-up])::after {
+  bottom: 0;
+  translate: calc(-50% - var(--stroke-hairline) / 2) 50%;
+}
+
+/* ---- Axis ---- */
+
+.kern-lanes-axis {
+  display: grid;
+  grid-template-columns: var(--kern-lanes-name) minmax(0, 1fr);
+  column-gap: var(--kern-lanes-gap);
+  margin-top: var(--space-1);
+}
+
+.kern-lanes-axis-track {
+  position: relative;
+  height: calc(var(--space-2) + var(--leading-label));
+  border-top: var(--stroke-hairline) solid var(--color-line-strong);
+}
+
+.kern-lanes-tick {
+  position: absolute;
+  top: 0;
+  left: calc(var(--kern-at) * 100%);
+  width: 0;
+  height: var(--space-2);
+  border-left: var(--stroke-hairline) solid var(--color-line-strong);
+}
+
+.kern-lanes .kern-lanes-tick-label {
+  position: absolute;
+  top: var(--space-2);
+  left: 0;
+  translate: -50% 0;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kern-lanes-tick[data-align='start'] .kern-lanes-tick-label {
+  translate: 0 0;
+}
+
+.kern-lanes-tick[data-align='end'] .kern-lanes-tick-label {
+  translate: -100% 0;
+}
+
+/* On the narrowest figures the ticks stay, but every other label would touch its neighbour. */
+@container kern-lanes (max-width: 20rem) {
+  .kern-lanes-tick:nth-child(even) .kern-lanes-tick-label {
+    display: none;
+  }
+}
+
+/* ---- Key ---- */
+
+.kern-lanes-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-lanes-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kern-lanes-key .kern-tag {
+  color: var(--color-text-secondary);
+}
+
+.kern-lanes .kern-lanes-key-bar {
+  position: static;
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-3);
+}
+
+.kern-lanes-key-dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-text-primary);
+}
+
+
+/* ---- Narrow figure: the name and detail sit above the full-width track ---- */
+
+@container kern-lanes (max-width: 40rem) {
+  .kern-lanes-guide-labels,
+  .kern-lanes-lane,
+  .kern-lanes-axis {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .kern-lanes-guide-spacer,
+  .kern-lanes-axis-spacer {
+    display: none;
+  }
+
+  .kern-lanes-name {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    padding-block: var(--space-3) 0;
+  }
+
+  .kern-lanes-actor {
+    flex: none;
+  }
+
+  /* The names sit between the tracks here, so a line could not run unbroken: only the ring stays. */
+  .kern-lanes-link:not([data-part='end']) {
+    display: none;
+  }
+
+  .kern-lanes-link[data-part='end'] {
+    border-left: 0;
+  }
+}
+
+/* Enter (see kit.css): time passes across every lane at once, left to right, and what each
+   actor did is uncovered as it does. The sides are left open so labels outside a track show. */
+.kern-lanes-track-inner {
+  clip-path: inset(-100vmax -100vmax -100vmax -100vmax);
+  transition: clip-path calc(var(--duration-scene) * 2.5) linear;
+}
+
+[data-kern-motion] .kern-lanes:not([data-kern-seen]) .kern-lanes-track-inner {
+  clip-path: inset(-100vmax 100% -100vmax -100vmax);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-lanes-track-inner {
+    transition: none;
+  }
+}

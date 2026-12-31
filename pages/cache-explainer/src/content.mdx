@@ -1,0 +1,127 @@
+---
+title: How a request finds its way through the cache
+kicker: Explainer · 12 min read
+dek: Three layers sit between a click and the database. Here is what each one decides, and why most requests never reach the bottom.
+meta: Dec 27, 2026 — Kern Notes
+contents:
+  - { id: edge, label: The edge answers first }
+  - { id: numbers, label: What the numbers say }
+  - { id: rollout, label: Rolling it out }
+  - { id: status, label: Status }
+---
+
+import Section from '@kern/kit/Section.astro';
+import Sidenote from '@kern/kit/Sidenote.astro';
+import Figure from '@kern/kit/Figure.astro';
+import CodeBlock from '@kern/kit/CodeBlock.astro';
+import Stats from '@kern/kit/Stats.astro';
+import RankBars from '@kern/kit/RankBars.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Steps from '@kern/kit/Steps.astro';
+import PullQuote from '@kern/kit/PullQuote.astro';
+import Status from '@kern/kit/Status.astro';
+import StatusEntry from '@kern/kit/StatusEntry.astro';
+import Scene from '@kern/kit/scene/Scene.tsx';
+import { cacheMiss } from './scenes.ts';
+
+When you open a page, your browser asks for it by name. That request passes the edge cache, the application cache and only then the database, and each layer gets one chance to answer before passing it on.<Sidenote n={1}>A fourth layer, the browser’s own cache, answers before any of these. It is left out here because the server never sees those requests.</Sidenote>
+
+The interesting part is not the happy path. It is what each layer does when its copy is stale, when two requests arrive at once, and when the layer below is slow.
+
+<Section id="edge" n={1} title="The edge answers first">
+
+The edge cache keys every response by its address and a few headers. A hit returns in a few milliseconds from a server near you. A miss forwards the request, stores the answer, and serves it to the next person.
+
+<Figure wide caption="Press play to watch a request travel. Every step is also a still, so the figure reads without motion.">
+  <Scene client:visible {...cacheMiss} />
+</Figure>
+
+In code, the whole decision is five lines. The edge looks for a copy, checks that it is still fresh, and only then asks the origin.
+
+<CodeBlock
+  file="edge.ts"
+  langLabel="TypeScript"
+  mark={[2]}
+  code={`
+  const hit = await edge.get(key(req))
+  if (hit && !hit.stale) return hit.res
+
+  const fresh = await origin.fetch(req)
+  edge.put(key(req), fresh, { ttl: 60 })
+  return fresh
+  `}
+>
+  <p slot="note">A stale copy counts as a miss here. Section 3 shows a kinder rule.</p>
+</CodeBlock>
+
+</Section>
+
+<Section id="numbers" n={2} title="What the numbers say">
+
+Over the last thirty days, seven requests in ten never left the edge. The ones that did were slower by a factor of forty-five.
+
+<Stats
+  items={[
+    { value: '71%', label: 'Answered at the edge' },
+    { value: '4 ms', label: 'Median, edge hit' },
+    { value: '182 ms', label: 'Median, full miss' },
+  ]}
+/>
+
+<RankBars
+  label="Fig. 2 — Where requests are answered, last 30 days"
+  caption="Share of all requests. The count on the right is requests per day."
+  rows={[
+    { label: 'Edge cache', value: 71, count: '8.4M' },
+    { label: 'App cache', value: 19, count: '2.2M' },
+    { label: 'Database', value: 8, count: '0.9M' },
+    { label: 'Error', value: 2, count: '0.2M', tone: 'negative' },
+  ]}
+/>
+
+The layer that answers most often is also the quickest. The table sets each layer’s speed beside how long it keeps a copy.
+
+| Layer             | Time to live | Median | Hit rate |
+| ----------------- | -----------: | -----: | -------: |
+| Edge cache        |         60 s |   4 ms |      71% |
+| Application cache |        5 min |  11 ms |      66% |
+| Database          |            — | 182 ms |        — |
+
+<Callout>Hit rate is counted per request, not per page. A page that loads twelve files counts twelve times.</Callout>
+
+<Callout tone="caution">
+  Never cache a response that depends on who is signed in unless the key includes the session. This is the most common
+  way private data leaks.
+</Callout>
+
+</Section>
+
+<Section id="rollout" n={3} title="Rolling it out">
+
+<Steps>
+
+1. **Serve stale while you refresh.** Answer from the old copy and fetch a new one in the background, so nobody waits on a miss.
+2. **Collapse duplicate misses.** When ten requests miss at once, send one to the origin and share the answer.
+3. **Watch the hit rate for a week** before raising any time to live.
+
+</Steps>
+
+<PullQuote cite="From the Kern design notes">A cache is a promise that yesterday’s answer is still good enough today.</PullQuote>
+
+</Section>
+
+<Section id="status" n={4} title="Status">
+
+<Status>
+  <StatusEntry date="Dec 27" state="Shipped" tone="positive" title="Stale-while-refresh at the edge">
+    Live for all pages since Tuesday. The share of requests that wait on the origin fell from 29% to 11%.
+  </StatusEntry>
+  <StatusEntry date="Dec 19" state="In progress" tone="caution" title="Collapsing duplicate misses">
+    Working in staging. Two endpoints still bypass it and are being moved this week.
+  </StatusEntry>
+  <StatusEntry date="Dec 12" state="Planned" tone="info" title="Per-route time to live">
+    Design agreed. Starts after the holiday freeze.
+  </StatusEntry>
+</Status>
+
+</Section>

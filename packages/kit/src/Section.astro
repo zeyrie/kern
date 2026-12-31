@@ -1,0 +1,16 @@
+---
+interface Props {
+  id: string;
+  n?: number | string;
+  title: string;
+}
+const { id, n, title } = Astro.props;
+// "05", not "5": every number is the same width, so they read as one series down the page.
+const number = typeof n === 'number' ? String(n).padStart(2, '0') : n;
+---
+
+<section class="kern-section" id={id}>
+  {n !== undefined && <p class="kern-tag kern-section-no">{number}</p>}
+  <h2>{title}</h2>
+  <slot />
+</section>

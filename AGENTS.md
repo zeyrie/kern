@@ -1,0 +1,78 @@
+# Kern
+
+Kern turns content into elegant, interactive single pages (explainers, reports, guides, stories) from a shared
+design kit. AI agents write the pages; Kern supplies the themes, the block catalog, and the checks that keep the
+output consistent.
+
+## Commands
+
+Run from this checkout as `./kern`; an installed Kern is `kern`. Commands work on the project they are run in, or
+on a folder given as the argument.
+
+- `npx pnpm install` — dependencies (pnpm is pinned in package.json; don't install it globally).
+- `node tokens/build.mjs` — build the theme tokens into `tokens/dist/` (not committed); fails on contrast problems.
+- `./kern init [dir] [--format <essay|explainer|report|guide>] [--title "…"]` — start a project: `kern.json`,
+  `src/content.mdx`, and what agents read (`AGENTS.md`, `CLAUDE.md`, the skill in `.agents/skills/kern` and
+  `.claude/skills/kern`). In a project, it refreshes those to this Kern's.
+- `./kern migrate [dir]` — turn a page made on `master` (own `package.json`, route in `src/pages`) into a project.
+- `./kern doctor [dir]` — what works here and what unblocks the rest: Node, the build, a browser, the project, its
+  copy of the kit, its skill.
+- `./kern setup` — download Kern's own browser into the user's cache folder. Only for a machine with no Chrome,
+  Chromium, Edge or Brave; `KERN_BROWSERS=<folder>` points at browsers already downloaded.
+- `./kern check [dir]` — tokens, lint, build, browser checks and size budget. Exits 1 on errors and writes
+  screenshots to the project's `.kern/shots/`; look at them. Without a browser it warns and says "NOT A FULL
+  CHECK". `--kit` also lints the kit, `--json` for scripts.
+- `./kern shot [dir] --at <selector> [--play] [--click <sel>] [--hover <sel>] [--press <key>] [--type "<sel>=text"]
+  [--wait <ms>] [--phone] [--dark]` — one screenshot of one thing in one state, in `.kern/shot/`. Steps run in the
+  order written. `--no-build` uses the built page as it is (use it while `./kern serve` runs for the project).
+- `./kern build [dir]` — the deliverable, `dist/`: static, relative addresses, fonts cut to the page's characters
+  and PNGs repacked (`packages/cli/src/slim.mjs`).
+- `./kern serve [dir]` — build, then serve `dist/` until Ctrl-C, rebuilding and reloading on every save (from a
+  checkout it also watches the kit and the token seeds). `./kern dev [dir]` — live preview (`--background` /
+  `--stop` for agents).
+- `./kern catalog [block]`, `./kern custom [dir]` — the blocks; the components a page added beyond them.
+- `npx pnpm test` — CLI, project and lint tests (10 s). `npx pnpm test:pages` — end to end: starts projects in
+  temporary folders outside this repository, builds and checks them in a browser (about 3 min). Run both after
+  changing the CLI, kit, starter or skill.
+- `node scripts/release.mjs` — the release tarball and its formula, tested by installing it into an empty prefix.
+
+## Conventions
+
+- The kit uses theme tokens only, never hard-coded colours, fonts or spacing (`kern check --kit` fails otherwise).
+  Pages are free to design: they may add their own components, styles and animations in their `src/`. Token
+  variables are still the easy way to follow the theme and dark mode, so literals in a page are warnings, not errors.
+- Every animation has a static `prefers-reduced-motion` end state.
+- Values come from `tokens/` (foundation + theme seeds). Run `node tokens/build.mjs` after changing them; it writes
+  `tokens/dist/` and fails on contrast problems. Never edit `tokens/dist/` by hand.
+- Kit CSS (`packages/kit/src/styles/kit.css`, `scene/scene.css`) uses token variables only. Blocks are `.astro`
+  files without client JavaScript unless they must react to the reader; those are React islands.
+- Icons come from Lucide only (`lucide-react`; the kit and the page starter depend on it), in the kit and in pages'
+  own components: never Unicode glyphs, emoji or another icon set. A custom icon is allowed only when Lucide has
+  none for the thing; it is drawn in Lucide's style (24 × 24, 2 px stroke, round caps and joins, `currentColor`)
+  and the component's opening comment says so. Diagrams drawn as SVG are figures, not icons.
+  Size and stroke are set in the kit CSS from tokens.
+- Every page has the top bar (`Bar.astro`, placed by `Page.astro`): language menu, light or dark, sound. Sounds are
+  synthesised in `packages/kit/src/sound.ts`; there are no audio files.
+- Languages: `src/content.mdx` is the main one, `src/content.<code>.mdx` adds another, built to `dist/<code>/`. The
+  page's only route is the kit's `route.astro`, which Kern adds when it builds; a project with its own `src/pages`
+  keeps that instead.
+- A project holds no packages and no configuration. Before each build `prepare` (`packages/cli/src/project.mjs`)
+  copies the kit and tokens into its `.kern/` and links its `node_modules` to Kern's. The Astro configuration is
+  `packages/kit/src/astro.config.mjs`, which travels with the kit.
+- Nothing is written into the install: Kern's own browser and cut fonts go to the user's cache folder
+  (`paths.mjs`, `cacheDir`).
+- Don't run `./kern check`, `build` or `shot` (without `--no-build`) on a page while `./kern serve` is running for
+  it: all write its `dist`.
+- A page is done when `./kern check` passes as a full check and its screenshots have been looked at.
+- The CLI (`packages/cli`) is plain Node ESM without a build step: commands are functions in `src/index.mjs`
+  (importable from scripts), `src/cli.mjs` only parses and prints. A new block needs an entry in
+  `packages/kit/catalog.json` (a test fails without it).
+- The skill for writing pages is `skill/SKILL.md`; `kern init` writes it into each project. It speaks in project
+  paths and must not name this repository; keep it in step with the CLI and catalog (a test checks both).
+- The example projects in `pages/` (`cache-explainer`, `trace-effects`) are checked by the tests; they are not in
+  the package.
+- **Promoting a component.** `kern custom` lists the components pages have built for themselves (with each one's
+  opening comment, size, use, motion and token facts); the same name in several pages is the strongest sign. To
+  promote one: move it to `packages/kit/src/`, make it tokens-only with `kern-` class names and a reduced-motion end
+  state, give it typed props instead of page-specific content, add a `catalog.json` entry and a row in the skill's
+  "Choosing blocks" table, add a test, then switch the page to the kit version and run both test suites.

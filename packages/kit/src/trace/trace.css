@@ -1,0 +1,896 @@
+/* Trace. A transcript and the things it touches, side by side; stacked when the figure is narrow.
+   In a wide figure the two stand on the page's own columns: the transcript on the text column,
+   the side panel on the margin column, the gutter between them.
+   No frame around the figure: the two panels are raised surfaces on the page, so they read as
+   objects even while empty. Colour is kept for the code; what is happening now is shown in ink,
+   what has happened in grey. */
+
+.kern-trace {
+  /* Fills are the page tinted with the text colour, so each one moves towards the ink in either
+     scheme: darker than the page in light, lighter than it in dark. The theme's sunken surface
+     is darker than the page in dark, where a band made of it disappears. */
+  --kern-trace-row: var(--color-surface-raised);
+  --kern-trace-head: color-mix(in oklab, var(--color-text-primary) 4%, var(--color-surface-raised));
+  --kern-trace-band: color-mix(in oklab, var(--color-text-primary) 9%, var(--color-surface-raised));
+  --kern-trace-chip: color-mix(in oklab, var(--color-text-primary) 14%, var(--color-surface-canvas));
+  --kern-trace-wire: color-mix(in oklab, var(--color-text-muted) 70%, var(--color-surface-canvas));
+  container-type: inline-size;
+}
+
+.kern-trace button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kern-trace :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-trace p {
+  margin: 0;
+}
+
+.kern-trace-head {
+  padding-bottom: var(--space-4);
+}
+
+.kern-trace-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, var(--grid-measure)) minmax(0, var(--grid-margin));
+  column-gap: var(--grid-gutter);
+  align-items: start;
+}
+
+/* Wide: the transcript and its controls on the left, the side panel on the right. */
+.kern-trace-main {
+  grid-area: 1 / 1;
+}
+
+.kern-trace-aside {
+  grid-area: 1 / 2;
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+
+/* Two transcripts raced side by side: equal columns, equal height, one set of controls. */
+.kern-trace[data-versus] .kern-trace-stage {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.kern-trace[data-versus] .kern-trace-main {
+  grid-area: auto;
+}
+
+.kern-trace[data-versus] .kern-trace-controls {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+.kern-trace-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.kern-trace-controls {
+  grid-area: 2 / 1;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  /* Above the large play button, which covers the figure until it is first played. */
+  position: relative;
+  z-index: 1;
+}
+
+.kern-trace-controls button {
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  transition:
+    color var(--duration-quick) var(--ease-out),
+    scale var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+/* A press answers in the figure's colour. */
+.kern-trace-controls button:active {
+  color: var(--color-accent-ink);
+  scale: 0.9;
+}
+
+.kern-trace-controls button:hover {
+  background: var(--kern-trace-band);
+  color: var(--color-text-primary);
+}
+
+.kern-trace-controls svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+/* Before the first play: the figure steps back and one large button covers it. */
+.kern-trace-main,
+.kern-trace-aside {
+  transition: opacity var(--duration-scene) var(--ease-out);
+}
+
+.kern-trace[data-idle] :is(.kern-trace-main, .kern-trace-aside) {
+  opacity: 0.45;
+}
+
+.kern-trace .kern-trace-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-trace-start:hover {
+  color: var(--color-text-primary);
+}
+
+/* A disc under the triangle says "press me" before anything has moved. */
+.kern-trace-start svg {
+  box-sizing: content-box;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: var(--space-5);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+  stroke-linejoin: round;
+  /* The triangle's weight sits left of its box. */
+  translate: 0 0;
+  transition:
+    scale var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-start:hover svg {
+  scale: 1.06;
+  border-color: var(--color-line-strong);
+}
+
+/* ---- The two panels ---- */
+
+.kern-trace-main,
+.kern-trace-side {
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  background: var(--kern-trace-row);
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+}
+
+/* Named twice so its colour wins over .kern-tag's muted grey, which is too faint on the tinted bar. */
+.kern-trace .kern-trace-title {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  background: var(--kern-trace-head);
+  color: var(--color-text-secondary);
+}
+
+/* The count rolls like a counter: the old number leaves upwards as the new one arrives. */
+.kern-trace-count {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  color: var(--color-text-primary);
+}
+
+.kern-trace-count > * {
+  grid-area: 1 / 1;
+}
+
+.kern-trace-count-in {
+  animation: kern-trace-roll-in var(--duration-settle) var(--ease-out) backwards;
+}
+
+.kern-trace-count-out {
+  animation: kern-trace-roll-out var(--duration-settle) var(--ease-out) forwards;
+}
+
+@keyframes kern-trace-roll-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes kern-trace-roll-out {
+  to {
+    translate: 0 -100%;
+  }
+}
+
+/* ---- Steps ---- */
+
+.kern-trace-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.kern-trace-step + .kern-trace-step {
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-trace-body {
+  position: relative;
+  min-width: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+/* While it plays, the eye stays on the step at work: earlier ones step back. */
+.kern-trace-step[data-state='done'] .kern-trace-body {
+  opacity: 0.5;
+}
+
+.kern-trace[data-finished] .kern-trace-step .kern-trace-body {
+  opacity: 1;
+}
+
+.kern-trace-no {
+  display: grid;
+  place-items: center;
+  width: var(--leading-label);
+  height: var(--leading-label);
+  margin-top: calc((var(--leading-code) - var(--leading-label)) / 2);
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: var(--kern-trace-chip);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-label);
+  line-height: 1;
+  transition:
+    background-color var(--duration-settle) var(--ease-out),
+    color var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-step[data-state='active'] .kern-trace-no,
+.kern-trace-no:hover {
+  background: var(--color-text-primary);
+  color: var(--color-surface-canvas);
+}
+
+.kern-trace-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--leading-code);
+  color: var(--color-text-muted);
+  opacity: 0;
+  translate: 0 var(--space-1);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    translate var(--duration-settle) var(--ease-out),
+    color var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-label[data-shown] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.kern-trace-step[data-state='active'] .kern-trace-label {
+  color: var(--color-text-primary);
+}
+
+/* Before it acts, a step thinks: three dots where its label will be. */
+.kern-trace-think {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--leading-code);
+}
+
+.kern-trace-think i {
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-text-secondary);
+  animation: kern-trace-think 0.9s var(--ease-out) infinite both;
+}
+
+.kern-trace-think i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.kern-trace-think i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes kern-trace-think {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+.kern-trace-who,
+.kern-trace-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.kern-trace-who {
+  min-width: 0;
+}
+
+/* What it was called with: quieter than the label, and in its own case. */
+.kern-trace-args {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.kern-trace-meta {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* One tick per call a step makes; each darkens when its call returns. */
+.kern-trace-tally,
+.kern-trace-loop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stroke-rule);
+}
+
+:is(.kern-trace-tally, .kern-trace-loop) i {
+  width: var(--stroke-rule);
+  height: var(--space-3);
+  background: var(--kern-trace-chip);
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+:is(.kern-trace-tally, .kern-trace-loop) i[data-on] {
+  background: var(--color-text-secondary);
+}
+
+:is(.kern-trace-tally, .kern-trace-loop) i[data-now] {
+  background: var(--color-text-primary);
+  scale: 1 1.35;
+}
+
+/* A step that has not started keeps its place, so nothing moves when it does, but shows only its number. */
+.kern-trace-step[data-state='waiting'] .kern-trace-lines[data-code] .kern-trace-line {
+  border-left-color: transparent;
+}
+
+.kern-trace-step[data-state='waiting'] .kern-trace-no {
+  color: var(--color-text-muted);
+}
+
+/* A run step spins while it works, then ticks. */
+.kern-trace-mark {
+  display: grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.kern-trace-mark svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--stroke-rule);
+}
+
+/* The tick arrives; the loader turns until it does. */
+.kern-trace-mark[data-state='done'] svg {
+  animation: kern-trace-tick var(--duration-settle) var(--ease-out) backwards;
+}
+
+@keyframes kern-trace-tick {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+.kern-trace-mark[data-state='busy'] svg {
+  animation: kern-trace-spin 0.9s linear infinite;
+}
+
+@keyframes kern-trace-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.kern-trace-lines {
+  display: grid;
+  color: var(--color-text-primary);
+}
+
+.kern-trace-lines[data-code] {
+  margin-top: var(--space-2);
+}
+
+.kern-trace-line {
+  position: relative;
+  min-width: 0;
+}
+
+/* The ticks of a line that runs many times stand at its right end. */
+.kern-trace-loop {
+  position: absolute;
+  inset: 0 var(--space-4) 0 auto;
+  opacity: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-loop[data-shown] {
+  opacity: 1;
+}
+
+/* A word the side panel holds. */
+.kern-trace-line [data-mark] {
+  background: var(--kern-trace-chip);
+  text-decoration: underline;
+  text-decoration-thickness: var(--stroke-hairline);
+  text-underline-offset: 0.2em;
+}
+
+/* A code line runs to the panel's right edge, where its connector starts. */
+.kern-trace-lines[data-code] .kern-trace-line {
+  margin-right: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+  overflow: hidden;
+  white-space: pre;
+  transition:
+    background-color var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-line[data-focus] {
+  border-left-color: var(--color-text-primary);
+  background: var(--kern-trace-band);
+}
+
+.kern-trace-line[data-dim] {
+  color: var(--color-text-muted);
+}
+
+.kern-trace-line [data-tok='keyword'] {
+  color: var(--color-syntax-keyword);
+}
+
+.kern-trace-line [data-tok='string'] {
+  color: var(--color-syntax-string);
+}
+
+.kern-trace-line [data-tok='function'] {
+  color: var(--color-syntax-function);
+}
+
+.kern-trace-line [data-tok='constant'] {
+  color: var(--color-syntax-constant);
+}
+
+.kern-trace-line [data-tok='comment'] {
+  color: var(--color-syntax-comment);
+}
+
+.kern-trace-untyped {
+  opacity: 0;
+}
+
+/* Prose shows the words about to be written, faintly, ahead of the ones that are. */
+.kern-trace-ahead {
+  opacity: 0.28;
+}
+
+.kern-trace-caret {
+  display: inline-block;
+  width: var(--stroke-rule);
+  height: 1.1em;
+  margin-right: calc(-1 * var(--stroke-rule));
+  background: var(--color-text-primary);
+  vertical-align: text-bottom;
+}
+
+.kern-trace-result {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-left: calc(var(--space-3) + var(--stroke-hairline));
+  overflow: hidden;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+  white-space: pre;
+  opacity: 0;
+  translate: 0 var(--space-1);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    translate var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-result[data-shown] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.kern-trace-result[data-tone='negative'] {
+  color: var(--color-status-negative);
+}
+
+.kern-trace-result[data-tone='positive'] {
+  color: var(--color-status-positive);
+}
+
+/* What was asked, above the numbered steps. */
+.kern-trace-prompt {
+  display: flex;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  color: var(--color-text-primary);
+  opacity: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-prompt[data-shown] {
+  opacity: 1;
+}
+
+/* ---- Footer: a bar of turns and calls, a counter and a clock ---- */
+
+.kern-trace-foot {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-trace-bar {
+  position: relative;
+  height: var(--space-2);
+}
+
+.kern-trace-bar::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--stroke-hairline) / 2) 0 auto;
+  height: var(--stroke-hairline);
+  background: var(--color-line-rule);
+}
+
+/* Thick while the model thinks and writes, thin while a call is out. */
+.kern-trace-bar i {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--kern-from) * 100%);
+  width: calc((var(--kern-to) - var(--kern-from)) * 100%);
+  background: var(--color-text-secondary);
+}
+
+.kern-trace-bar i[data-call] {
+  inset-block: calc(50% - var(--stroke-rule) / 2);
+}
+
+.kern-trace-bar i[data-now] {
+  background: var(--color-text-primary);
+}
+
+.kern-trace-tallies {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kern-trace-tallies b {
+  color: var(--color-text-primary);
+  font-weight: inherit;
+}
+
+/* ---- Side items ---- */
+
+.kern-trace-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  position: relative;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  /* The margin column is narrow: a long name wraps rather than being cut. */
+  overflow-wrap: anywhere;
+  transition: background-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-trace-item > * {
+  opacity: 0;
+  translate: calc(-1 * var(--space-3)) 0;
+  transition:
+    opacity var(--duration-scene) var(--ease-out),
+    translate var(--duration-scene) var(--ease-out);
+}
+
+.kern-trace-item[data-shown] > * {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* The second line follows the first in. */
+.kern-trace-item[data-shown] > .kern-trace-item-detail {
+  transition-delay: var(--duration-instant);
+}
+
+.kern-trace-item[data-hit] {
+  background: var(--kern-trace-band);
+}
+
+/* Said while the panel holds nothing new, where the first new item will stand. */
+.kern-trace-item > .kern-trace-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: inherit;
+  color: var(--color-text-muted);
+  font-style: normal;
+  translate: 0 0;
+}
+
+.kern-trace-item > .kern-trace-empty[data-shown] {
+  opacity: 1;
+}
+
+.kern-trace-item[data-shown] > .kern-trace-empty {
+  opacity: 0;
+}
+
+/* Under the panel: how much of something larger has been brought in. */
+.kern-trace-meter {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kern-trace-meter b {
+  color: var(--color-text-primary);
+  font-weight: inherit;
+}
+
+.kern-trace-ticks {
+  display: flex;
+  gap: var(--stroke-rule);
+}
+
+.kern-trace-ticks i {
+  flex: 1 1 0;
+  height: var(--space-3);
+  background: var(--kern-trace-chip);
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+/* The scan passes over the row while the search is out; what it finds stays dark. */
+.kern-trace-ticks i[data-scan] {
+  background: var(--color-text-muted);
+}
+
+.kern-trace-ticks i[data-on] {
+  background: var(--color-text-primary);
+}
+
+.kern-trace-item .kern-tag {
+  color: var(--color-text-muted);
+}
+
+.kern-trace-item-detail {
+  grid-column: 1 / -1;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-muted);
+}
+
+/* ---- Connectors ---- */
+
+.kern-trace-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.kern-trace-wires g {
+  transition: opacity var(--duration-scene) var(--ease-out);
+}
+
+.kern-trace-wires g:not([data-drawn]) {
+  opacity: 0;
+}
+
+/* While it plays, connectors from earlier steps recede like the steps themselves. */
+.kern-trace-wires g[data-past][data-drawn] {
+  opacity: 0.45;
+}
+
+.kern-trace-wires path {
+  fill: none;
+  stroke: var(--kern-trace-wire);
+  stroke-width: calc(var(--stroke-hairline) * 1.5);
+  transition: stroke var(--duration-scene) var(--ease-out);
+}
+
+.kern-trace-end {
+  fill: var(--kern-trace-wire);
+  transition: fill var(--duration-scene) var(--ease-out);
+}
+
+.kern-trace-wires g[data-live] path {
+  stroke: var(--color-text-primary);
+}
+
+.kern-trace-wires g[data-live] .kern-trace-end,
+.kern-trace-packet {
+  fill: var(--color-text-primary);
+}
+
+/* A soft shadow where the connector leaves the transcript. */
+.kern-trace-glow {
+  fill: var(--color-text-primary);
+  opacity: 0.16;
+  filter: blur(var(--space-2));
+  animation: kern-trace-glow var(--duration-settle) var(--ease-out) backwards;
+}
+
+@keyframes kern-trace-glow {
+  from {
+    opacity: 0;
+  }
+}
+
+.kern-trace-ring {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: var(--stroke-hairline);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kern-trace-ring var(--duration-scene) var(--ease-out) both;
+}
+
+@keyframes kern-trace-ring {
+  to {
+    scale: 3.4;
+    opacity: 0;
+  }
+}
+
+/* ---- Narrow figure: the side panel goes underneath, without connectors ---- */
+
+@container (max-width: 44rem) {
+  .kern-trace-stage,
+  .kern-trace[data-versus] .kern-trace-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kern-trace-main,
+  .kern-trace-controls,
+  .kern-trace[data-versus] .kern-trace-controls,
+  .kern-trace-aside {
+    grid-area: auto;
+  }
+
+  .kern-trace[data-versus] .kern-trace-main + .kern-trace-main {
+    margin-top: var(--space-3);
+  }
+
+  /* The controls stay between the two, in reach of both. */
+  .kern-trace[data-versus] .kern-trace-controls {
+    order: 1;
+  }
+
+  .kern-trace-aside {
+    margin-top: 0;
+  }
+
+  .kern-trace-controls {
+    padding-block: var(--space-2);
+  }
+
+  .kern-trace-main,
+  .kern-trace-side {
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .kern-trace-step {
+    padding: var(--space-3);
+  }
+
+  .kern-trace-title,
+  .kern-trace-prompt,
+  .kern-trace-foot,
+  .kern-trace-item {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .kern-trace-loop {
+    right: var(--space-3);
+  }
+
+  .kern-trace-no {
+    margin-top: 0;
+  }
+
+  .kern-trace-label {
+    min-height: 0;
+  }
+
+  .kern-trace-wires {
+    display: none;
+  }
+
+  .kern-trace-lines[data-code] .kern-trace-line {
+    margin-right: calc(-1 * var(--space-3));
+    padding-right: var(--space-3);
+  }
+
+  .kern-trace-lines[data-code] .kern-trace-line,
+  .kern-trace-result {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Trailing comments are the first thing to go when a line has to fit a phone. */
+  .kern-trace-line [data-tok='comment'] {
+    display: none;
+  }
+}
+
+/* Paused means everything holds still: the loader, a ring mid-pulse, the count mid-roll. */
+.kern-trace[data-paused] * {
+  /* Must win over every `animation` shorthand above, each of which sets it back to running. */
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-trace *,
+  .kern-trace *::before,
+  .kern-trace *::after {
+    transition: none;
+    animation: none;
+  }
+}

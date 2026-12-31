@@ -1,0 +1,72 @@
+---
+// A framed, highlighted code block. `mark` highlights lines (1-based); the `note` slot is a
+// margin note attached to `noteLine`.
+import { Code } from 'astro:components';
+import { Check, Copy } from 'lucide-react';
+
+interface Props {
+  code: string;
+  lang?: string;
+  file?: string;
+  langLabel?: string;
+  mark?: number[];
+  noteLine?: number;
+  noteLabel?: string;
+  /** The copy button's name, for a page that is not in English. */
+  copyLabel?: string;
+}
+const { code, lang = 'ts', file, langLabel, mark = [], noteLine, noteLabel, copyLabel = 'Copy code' } = Astro.props;
+const marker = {
+  line(node: { properties: Record<string, unknown> }, line: number) {
+    if (mark.includes(line)) {
+      const cls = node.properties.class;
+      node.properties.class = [...(Array.isArray(cls) ? cls : [cls]).filter(Boolean), 'kern-mark'];
+    }
+  },
+};
+// MDX removes the `code=` line's own indentation from every line of the literal, so authors
+// indent the whole sample to match the tag. Take the shared indentation off again.
+const rows = code.replace(/^\s*\n|\s+$/g, '').split('\n');
+const indent = Math.min(...rows.filter((r) => r.trim()).map((r) => r.match(/^ */)![0].length));
+const source = rows.map((r) => r.slice(indent)).join('\n');
+const hasNote = Astro.slots.has('note');
+const line = noteLine ?? mark[0] ?? 1;
+---
+
+<div class="kern-code kern-figure" data-kern-enter style={`--kern-note-line: ${line}`}>
+  <div class="kern-code-frame">
+    {(file || langLabel) && (
+      <div class="kern-code-head">
+        <span class="kern-tag">{file}</span>
+        <span class="kern-tag">{langLabel}</span>
+      </div>
+    )}
+    <Code code={source} lang={lang as any} theme="css-variables" transformers={[marker as any]} />
+    <button type="button" class="kern-code-copy" data-kern-copy aria-label={copyLabel}>
+      <Copy className="kern-code-uncopied" aria-hidden="true" />
+      <Check className="kern-code-copied" aria-hidden="true" />
+    </button>
+  </div>
+  {hasNote && (
+    <aside class="kern-code-note">
+      <p class="kern-tag">{noteLabel ?? `Line ${line}`}</p>
+      <slot name="note" />
+    </aside>
+  )}
+</div>
+
+<script>
+  // One listener for every code block on the page.
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-kern-copy]');
+    const code = button?.parentElement?.querySelector('pre');
+    if (!button || !code) return;
+    try {
+      await navigator.clipboard.writeText(code.textContent ?? '');
+      button.toggleAttribute('data-copied', true);
+      setTimeout(() => button.removeAttribute('data-copied'), 1600);
+    } catch {
+      // Without clipboard access (an insecure address), selecting the text still works.
+    }
+  });
+</script>

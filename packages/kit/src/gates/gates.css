@@ -1,0 +1,629 @@
+/* Gates. Groups of score bars side by side; when the figure itself is narrow, one column. */
+
+.kern-gates {
+  container-type: inline-size;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+}
+
+.kern-gates button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kern-gates :where(p, ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-gates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-gates-play {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.kern-gates-play svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-gates-play:hover {
+  color: var(--color-accent-ink);
+}
+
+.kern-gates-stage {
+  position: relative;
+  padding: var(--space-5) calc(var(--space-5) + var(--space-2)) var(--space-6);
+}
+
+/* Before the first play the figure rests, dimmed, under a large play button. */
+.kern-gates-brief,
+.kern-gates-groups,
+.kern-gates-result {
+  transition: opacity var(--duration-scene) var(--ease-out);
+}
+
+.kern-gates[data-idle] :is(.kern-gates-brief, .kern-gates-groups, .kern-gates-result) {
+  opacity: 0.45;
+}
+
+.kern-gates .kern-gates-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-gates-start:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-gates-start svg {
+  box-sizing: content-box;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: var(--space-5);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+  stroke-linejoin: round;
+  transition:
+    scale var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-gates-start:hover svg {
+  scale: 1.06;
+  border-color: var(--color-line-strong);
+}
+
+/* ---- Brief ---- */
+
+.kern-gates .kern-gates-brief {
+  display: grid;
+  margin-bottom: var(--space-5);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+.kern-gates-brief-line {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  visibility: hidden;
+}
+
+.kern-gates-brief-line[data-active] {
+  visibility: visible;
+}
+
+.kern-gates-brief-line .kern-tag {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+/* ---- Groups and rows ---- */
+
+/* Side by side, the groups share two rows: heads, then gates. So the gates of every group
+   start on one line however long a group's rule is. */
+.kern-gates-groups {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 0 var(--space-6);
+}
+
+.kern-gates-group {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+.kern-gates-group-head {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-gates-group-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.kern-gates-group-title {
+  color: var(--color-text-primary);
+}
+
+/* The group's count: how many of its gates decided the case. */
+.kern-gates-count {
+  flex: none;
+  opacity: 0;
+  translate: 0 var(--space-1);
+  color: var(--color-status-positive);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    translate var(--duration-settle) var(--ease-out);
+}
+
+.kern-gates-count[data-shown] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.kern-gates-count[data-state='fires'] {
+  color: var(--color-status-negative);
+}
+
+.kern-gates-count[data-state='short'] {
+  color: var(--color-status-caution);
+}
+
+.kern-gates-rule {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.kern-gates-rows {
+  display: grid;
+  align-content: start;
+  gap: var(--stroke-rule);
+}
+
+.kern-gates-row {
+  --kern-tone: var(--color-text-muted);
+  --kern-band: transparent;
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto var(--space-4);
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    background-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-gates-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-gates-score {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-gates-row[data-outcome='fires'] {
+  --kern-tone: var(--color-status-negative);
+  --kern-band: var(--color-status-negative-soft);
+}
+
+.kern-gates-row[data-outcome='clear'] {
+  --kern-tone: var(--color-text-muted);
+}
+
+.kern-gates-row[data-outcome='passes'] {
+  --kern-tone: var(--color-status-positive);
+}
+
+.kern-gates-row[data-outcome='short'] {
+  --kern-tone: var(--color-status-caution);
+  --kern-band: var(--color-status-caution-soft);
+}
+
+.kern-gates-row[data-outcome='note'] {
+  --kern-tone: var(--color-line-strong);
+}
+
+/* A gate the rule does not apply to this case: in its place, dimmed, without its zone. */
+/* Its words stay readable (muted ink); only the bar is faded. */
+.kern-gates-row[data-outcome='skip'] {
+  --kern-tone: var(--color-text-muted);
+}
+
+.kern-gates-row[data-outcome='skip'] :is(.kern-gates-label, .kern-gates-score) {
+  color: var(--color-text-muted);
+}
+
+.kern-gates-row[data-outcome='skip'] .kern-gates-track {
+  opacity: 0.45;
+}
+
+.kern-gates-row[data-outcome='skip'] .kern-gates-zone {
+  opacity: 0;
+}
+
+.kern-gates-row[data-outcome='skip'] .kern-gates-sign {
+  opacity: 1;
+  scale: 1;
+}
+
+/* Notes are recorded, not judged: they stay quiet, in muted ink. */
+.kern-gates-row[data-outcome='note'] .kern-gates-label {
+  color: var(--color-text-muted);
+}
+
+/* A gate whose bar has not started to grow yet waits dimmed. */
+.kern-gates-row[data-pending] {
+  opacity: 0.4;
+}
+
+.kern-gates-row[data-lit] .kern-gates-label,
+.kern-gates-row[data-lit] .kern-gates-score {
+  color: var(--color-text-primary);
+}
+
+/* The gates that decided the case (a risk that fired, a fit that fell short) are banded. */
+.kern-gates-row[data-lit] {
+  background: var(--kern-band);
+}
+
+.kern-gates[data-flowing] .kern-gates-row[data-lit]:is([data-outcome='fires'], [data-outcome='short']) {
+  animation: kern-gates-hit var(--duration-scene) var(--ease-out) both;
+}
+
+@keyframes kern-gates-hit {
+  from {
+    background: color-mix(in oklab, var(--kern-tone) 38%, var(--color-surface-raised));
+  }
+}
+
+/* The outcome as a sign, so it never rests on colour alone. */
+.kern-gates-sign {
+  display: grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--kern-tone);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    scale var(--duration-settle) var(--ease-out);
+}
+
+.kern-gates-row[data-lit] .kern-gates-sign {
+  opacity: 1;
+  scale: 1;
+}
+
+.kern-gates-row[data-outcome='clear'] .kern-gates-sign {
+  color: var(--color-line-strong);
+}
+
+.kern-gates-sign svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-gates-track {
+  position: relative;
+  height: var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+}
+
+/* From the limit upwards: the zone a risk must stay out of, or a fit must reach. */
+.kern-gates-zone {
+  transition: opacity var(--duration-settle) var(--ease-out);
+  position: absolute;
+  inset: 0 0 0 calc(var(--kern-limit, 0) * 100%);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  background: color-mix(in oklab, var(--color-status-positive) 20%, var(--color-surface-sunken));
+}
+
+.kern-gates-group[data-kind='risk'] .kern-gates-zone {
+  background: color-mix(in oklab, var(--color-status-negative) 18%, var(--color-surface-sunken));
+}
+
+/* The bar is the whole track, cut off at its score: a square end marks the exact value. */
+.kern-gates-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-line-strong);
+  clip-path: inset(0 calc((1 - var(--kern-fill, 0)) * 100%) 0 0);
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+/* A step pressed by hand animates its bars; while the clock plays, JavaScript places them. */
+.kern-gates:not([data-flowing]) .kern-gates-fill {
+  transition:
+    clip-path var(--duration-settle) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.kern-gates-row[data-lit] .kern-gates-fill {
+  background: var(--kern-tone);
+}
+
+/* The limit: a tick over the bar, haloed so it reads on track, zone or fill. */
+.kern-gates-tick {
+  position: absolute;
+  top: calc(-1 * var(--space-1) / 2);
+  bottom: calc(-1 * var(--space-1) / 2);
+  left: calc(var(--kern-limit, 0) * 100%);
+  width: var(--stroke-rule);
+  translate: -50% 0;
+  border-radius: var(--stroke-hairline);
+  background: var(--color-text-primary);
+  box-shadow: 0 0 0 var(--stroke-hairline) var(--color-surface-raised);
+}
+
+/* ---- Verdict and why ---- */
+
+.kern-gates-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-gates-verdict-slot {
+  display: flex;
+  align-items: baseline;
+  min-height: var(--leading-h2);
+}
+
+.kern-gates-verdict {
+  font-family: var(--font-display);
+  /* As large as a section heading, never larger. */
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: var(--stat-weight);
+  letter-spacing: var(--stat-tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: kern-gates-land var(--duration-settle) var(--ease-out) both;
+}
+
+@keyframes kern-gates-land {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+}
+
+.kern-gates-verdict[data-tone='muted'] {
+  color: var(--color-text-secondary);
+}
+
+.kern-gates-verdict[data-tone='accent'] {
+  color: var(--color-accent-ink);
+}
+
+.kern-gates-verdict[data-tone='positive'] {
+  color: var(--color-status-positive);
+}
+
+.kern-gates-verdict[data-tone='caution'] {
+  color: var(--color-status-caution);
+}
+
+.kern-gates-verdict[data-tone='negative'] {
+  color: var(--color-status-negative);
+}
+
+.kern-gates-verdict[data-tone='info'] {
+  color: var(--color-status-info);
+}
+
+.kern-gates-why {
+  display: grid;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.kern-gates-why-line {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 var(--space-1);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    translate var(--duration-settle) var(--ease-out);
+}
+
+.kern-gates-why-line[data-shown] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* ---- Step strip ---- */
+
+.kern-gates-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-gates-steps li + li {
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* While playing, a line along the top of the current step shows how far through it is. */
+.kern-gates-steps li {
+  position: relative;
+}
+
+.kern-gates-steps li::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--stroke-hairline));
+  left: 0;
+  width: calc(var(--kern-progress, 0) * 100%);
+  height: var(--stroke-rule);
+  background: var(--color-accent-ink);
+}
+
+.kern-gates-current {
+  display: none;
+}
+
+.kern-gates-steps button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: calc(var(--space-4) + var(--stroke-rule)) var(--space-5);
+  text-align: left;
+}
+
+.kern-gates-step-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--leading-label);
+  height: var(--leading-label);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1;
+}
+
+.kern-gates-steps button:hover .kern-tag,
+.kern-gates-steps [aria-current] .kern-tag {
+  color: var(--color-text-primary);
+}
+
+/* Steps already played. */
+.kern-gates-steps [data-done] .kern-gates-step-no {
+  background: color-mix(in oklab, var(--color-accent-ink) 22%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.kern-gates-steps [data-done] .kern-tag {
+  color: var(--color-text-secondary);
+}
+
+.kern-gates-steps [aria-current] .kern-gates-step-no {
+  background: var(--color-accent-ink);
+  color: var(--color-surface-canvas);
+}
+
+/* ---- Narrow figure: one column ---- */
+
+@container (max-width: 42rem) {
+  .kern-gates-head {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-gates-stage {
+    padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+
+  .kern-gates .kern-gates-brief {
+    margin-bottom: var(--space-4);
+  }
+
+  .kern-gates-groups {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-rows: none;
+    gap: var(--space-5);
+  }
+
+  .kern-gates-group {
+    display: block;
+    grid-row: auto;
+  }
+
+  .kern-gates-result {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  /* Numerals only, with the current case's name at the right. */
+  .kern-gates-steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-gates-steps li + li {
+    border-left: 0;
+  }
+
+  .kern-gates-steps li::before {
+    content: none;
+  }
+
+  .kern-gates-steps button {
+    padding: 0;
+  }
+
+  .kern-gates-steps button .kern-tag {
+    display: none;
+  }
+
+  .kern-gates-steps .kern-gates-current {
+    display: block;
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--color-text-primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-gates *,
+  .kern-gates *::before {
+    animation: none !important;
+    transition: none;
+  }
+}

@@ -1,0 +1,833 @@
+/* UnitGrid. A framed figure like Scene: head with legend, group rows, then a fixed detail
+   panel. Wide figures put each group's name at the left of its squares; narrow ones above. */
+
+.kern-units {
+  --kern-unit-size: var(--space-5);
+  container-type: inline-size;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+}
+
+.kern-units [data-kern-fit] {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kern-units :where(button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.kern-units p {
+  margin: 0;
+}
+
+/* ---- Tones ------------------------------------------------------------------------- */
+
+.kern-units [data-tone='accent'] {
+  --kern-unit-fill: var(--color-accent-ink);
+}
+
+.kern-units [data-tone='positive'] {
+  --kern-unit-fill: var(--color-status-positive);
+}
+
+.kern-units [data-tone='caution'] {
+  --kern-unit-fill: var(--color-status-caution);
+}
+
+.kern-units [data-tone='negative'] {
+  --kern-unit-fill: var(--color-status-negative);
+}
+
+.kern-units [data-tone='info'] {
+  --kern-unit-fill: var(--color-status-info);
+}
+
+.kern-units [data-tone='muted'] {
+  --kern-unit-fill: var(--color-text-muted);
+}
+
+/* ---- Head and legend --------------------------------------------------------------- */
+
+.kern-units-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-units-title {
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.kern-units-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-units-legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border-radius: var(--radius-s);
+  color: var(--color-text-secondary);
+  transition:
+    color var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.kern-units-legend-key:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-units-legend-key[aria-pressed='true'] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+/* A kind nothing has yet stays in the legend, quieter: that there are none is worth seeing. */
+.kern-units-legend-key:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.kern-units-legend-key .kern-tag {
+  color: inherit;
+}
+
+.kern-units-swatch {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: calc(var(--radius-s) / 2);
+  background: var(--kern-unit-fill, var(--color-text-muted));
+}
+
+.kern-units-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Groups ------------------------------------------------------------------------ */
+
+.kern-units-groups {
+  padding: var(--space-2) var(--space-5);
+}
+
+.kern-units-group {
+  display: grid;
+  grid-template-columns: minmax(6rem, 8.5rem) minmax(0, 1fr);
+  column-gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-4) 0;
+}
+
+.kern-units-group + .kern-units-group {
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-units-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-1) / 2);
+  min-width: 0;
+  padding-top: calc((var(--kern-unit-size) - var(--leading-label)) / 2);
+}
+
+.kern-units-group-name {
+  color: var(--color-text-primary);
+}
+
+.kern-units-group-detail {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-muted);
+}
+
+/* Each kind this group has, counted. */
+.kern-units-tally {
+  display: grid;
+  gap: calc(var(--space-1) / 2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}
+
+.kern-units-tally li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.kern-units-tally .kern-units-swatch {
+  width: var(--space-2);
+  height: var(--space-2);
+}
+
+.kern-units-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-content: flex-start;
+}
+
+.kern-units-unit {
+  flex: none;
+  width: var(--kern-unit-size);
+  height: var(--kern-unit-size);
+  padding: 0;
+  border-radius: calc(var(--radius-s) / 2);
+  background: var(--kern-unit-fill, var(--color-text-muted));
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    scale var(--duration-quick) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .kern-units-unit:hover {
+    scale: 1.12;
+  }
+}
+
+/* The chosen square wears a ring; focused, it becomes the focus ring in the same place. */
+.kern-units-unit[data-selected] {
+  outline: var(--stroke-rule) solid var(--color-text-primary);
+  outline-offset: calc(var(--space-1) / 2);
+}
+
+.kern-units-unit[data-dimmed]:not([data-selected]) {
+  opacity: 0.18;
+}
+
+.kern-units-unit:focus-visible,
+.kern-units-legend-key:focus-visible {
+  outline: var(--stroke-rule) solid var(--color-focus-ring);
+  outline-offset: calc(var(--space-1) / 2);
+}
+
+/* ---- Detail panel ------------------------------------------------------------------ */
+
+/* Always at least three lines of note tall, so choosing another unit never moves the page. */
+.kern-units-detail {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  box-sizing: content-box;
+  min-height: calc(
+    var(--leading-code) + var(--space-2) + var(--leading-small) * 3
+  );
+  padding: var(--space-4) var(--space-5);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-units-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  min-height: var(--leading-code);
+}
+
+.kern-units-badge {
+  flex: none;
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+}
+
+.kern-units-badge[data-tone='accent'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.kern-units-badge[data-tone='positive'] {
+  background: var(--color-status-positive-soft);
+  color: var(--color-status-positive);
+}
+
+.kern-units-badge[data-tone='caution'] {
+  background: var(--color-status-caution-soft);
+  color: var(--color-status-caution);
+}
+
+.kern-units-badge[data-tone='negative'] {
+  background: var(--color-status-negative-soft);
+  color: var(--color-status-negative);
+}
+
+.kern-units-badge[data-tone='info'] {
+  background: var(--color-status-info-soft);
+  color: var(--color-status-info);
+}
+
+.kern-units-name {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+  color: var(--color-text-primary);
+}
+
+.kern-units-meta {
+  min-width: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+.kern-units-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-primary);
+}
+
+/* ---- Filters, search, and what an item leads to ------------------------------------- */
+
+.kern-units-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-units-filter,
+.kern-units-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.kern-units-find {
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.kern-units-filter .kern-tag {
+  margin-right: var(--space-2);
+}
+
+.kern-units-filter button,
+.kern-units .kern-units-tool,
+.kern-units .kern-units-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border-radius: var(--radius-s);
+  color: var(--color-text-secondary);
+  transition:
+    color var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.kern-units-filter button:hover,
+.kern-units-tool:hover,
+.kern-units-chip:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-units-filter button[aria-pressed='true'],
+.kern-units-tool[aria-pressed='true'] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.kern-units-tools svg,
+.kern-units-panel svg,
+.kern-units-foot svg,
+.kern-units-detail svg {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-units-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  color: var(--color-text-secondary);
+}
+
+.kern-units-search:focus-within {
+  border-color: var(--color-line-strong);
+}
+
+.kern-units-search input {
+  width: 9rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-text-primary);
+}
+
+.kern-units-search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.kern-units-shown {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+/* The pinned square keeps a heavier ring while the pointer shows others. */
+.kern-units-unit[data-pinned] {
+  outline: calc(var(--stroke-rule) * 1.5) solid var(--color-text-primary);
+  outline-offset: calc(var(--space-1) / 2);
+}
+
+.kern-units-groups:has([data-pinned]) .kern-units-unit[data-selected]:not([data-pinned], :focus-visible) {
+  outline-style: dashed;
+}
+
+.kern-units-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-2) !important;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+.kern-units-more .kern-tag {
+  margin-right: var(--space-1);
+}
+
+.kern-units .kern-units-chip {
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  margin-left: var(--space-1);
+}
+
+.kern-units-more .kern-units-tool {
+  margin-left: auto;
+}
+
+.kern-units-none {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+/* Every matching item, laid out to be read. */
+.kern-units-list {
+  display: grid;
+  margin: 0;
+  padding: 0 var(--space-5);
+  list-style: none;
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-units-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  scroll-margin-top: var(--space-9);
+}
+
+.kern-units-list li + li {
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* ---- Shapes: a kind can be told by its mark as well as its colour --------------------- */
+
+.kern-units-unit[data-shape]:not([data-shape='square']) {
+  background: none;
+}
+
+.kern-units-unit[data-shape]:not([data-shape='square'])::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--kern-unit-fill, var(--color-text-muted));
+}
+
+.kern-units-unit[data-shape='circle']::before,
+.kern-units-swatch[data-shape='circle'] {
+  border-radius: 50%;
+}
+
+.kern-units-unit[data-shape='triangle']::before,
+.kern-units-swatch[data-shape='triangle'] {
+  clip-path: polygon(50% 6%, 100% 94%, 0 94%);
+}
+
+.kern-units-unit[data-shape='diamond']::before,
+.kern-units-swatch[data-shape='diamond'] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+/* ---- Map layout: groups at the left, the chosen group's items at the right ------------- */
+
+.kern-units-steps {
+  display: inline-flex;
+}
+
+.kern-units[data-layout='map'] {
+  --kern-unit-size: var(--space-3);
+}
+
+.kern-units[data-layout='map'] .kern-units-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.kern-units[data-layout='map'] .kern-units-groups {
+  padding-block: 0;
+  border-right: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-units[data-layout='map'] .kern-units-group {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-2);
+}
+
+.kern-units[data-layout='map'] .kern-units-group-head {
+  padding-top: 0;
+}
+
+.kern-units[data-layout='map'] .kern-units-tally {
+  display: none;
+}
+
+.kern-units[data-layout='map'] .kern-units-grid {
+  gap: var(--space-1);
+}
+
+/* Sized by the groups beside it, not by its own list, which scrolls. */
+.kern-units-panel {
+  position: relative;
+  min-width: 0;
+  min-height: 24rem;
+  contain: size;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kern-units-panel {
+    scroll-behavior: smooth;
+  }
+}
+
+.kern-units .kern-units-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+}
+
+.kern-units-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-units-panel li,
+.kern-units-panel section + section {
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* The open item wears its kind's colour. */
+.kern-units-panel [data-tone='accent'] {
+  --kern-unit-soft: var(--color-accent-soft);
+}
+
+.kern-units-panel [data-tone='positive'] {
+  --kern-unit-soft: var(--color-status-positive-soft);
+}
+
+.kern-units-panel [data-tone='caution'] {
+  --kern-unit-soft: var(--color-status-caution-soft);
+}
+
+.kern-units-panel [data-tone='negative'] {
+  --kern-unit-soft: var(--color-status-negative-soft);
+}
+
+.kern-units-panel [data-tone='info'] {
+  --kern-unit-soft: var(--color-status-info-soft);
+}
+
+.kern-units-panel li[data-open] {
+  background: var(--kern-unit-soft, var(--color-surface-sunken));
+  box-shadow: inset var(--stroke-rule) 0 0 var(--kern-unit-fill, var(--color-text-muted));
+}
+
+.kern-units-panel li:not([data-open]) .kern-units-row:hover {
+  background: var(--color-surface-sunken);
+}
+
+.kern-units-row > svg {
+  color: var(--color-text-muted);
+}
+
+/* The group the open item is in, and a group's name as a filter. */
+.kern-units[data-layout='map'] .kern-units-group {
+  margin-inline: calc(var(--space-5) * -1);
+  padding-inline: var(--space-5);
+}
+
+.kern-units-group[data-current] {
+  background: var(--color-surface-sunken);
+  box-shadow: inset var(--stroke-rule) 0 0 var(--color-accent-ink);
+}
+
+.kern-units[data-layout='map'] .kern-units-group-name {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.kern-units-group-name button:hover,
+.kern-units-group-name button[aria-pressed='true'] {
+  color: var(--color-accent-ink);
+}
+
+/* A mark names itself when pointed at. */
+@media (hover: hover) {
+  .kern-units-unit[data-tip] {
+    position: relative;
+  }
+
+  .kern-units-unit[data-tip]:hover {
+    z-index: 2;
+    opacity: 1;
+  }
+
+  .kern-units-unit[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 0;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-s);
+    background: var(--color-text-primary);
+    color: var(--color-surface-canvas);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+/* Filling the window. */
+.kern-units[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+}
+
+.kern-units[data-full] .kern-units-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.kern-units[data-full] .kern-units-groups {
+  overflow-y: auto;
+}
+
+.kern-units-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}
+
+.kern-units .kern-units-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-5);
+  text-align: left;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-primary);
+}
+
+.kern-units-row .kern-units-swatch {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.kern-units-row:hover .kern-units-row-name {
+  color: var(--color-accent-ink);
+}
+
+.kern-units-open {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-4) calc(var(--space-5) + var(--space-3) + var(--space-3));
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-units-panel .kern-units-none {
+  padding: var(--space-4) var(--space-5);
+}
+
+/* ---- Narrow figure ----------------------------------------------------------------- */
+
+@container (max-width: 40rem) {
+  .kern-units-unit {
+    --kern-unit-size: calc(var(--space-5) - var(--space-2) / 2);
+  }
+
+  .kern-units-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-units-groups {
+    padding: var(--space-1) var(--space-4);
+  }
+
+  .kern-units-group {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-3);
+    padding: var(--space-4) 0;
+  }
+
+  .kern-units-group-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+    padding-top: 0;
+  }
+
+  .kern-units-tally {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: 0 var(--space-4);
+    margin-top: var(--space-1);
+  }
+
+  .kern-units-detail {
+    padding: var(--space-4);
+  }
+
+  .kern-units-tools,
+  .kern-units-list {
+    padding-inline: var(--space-4);
+  }
+
+  .kern-units-find {
+    margin-left: 0;
+  }
+
+  .kern-units[data-layout='map'] .kern-units-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kern-units[data-layout='map'] .kern-units-groups {
+    border-right: 0;
+    border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  }
+
+  .kern-units .kern-units-panel-head,
+  .kern-units .kern-units-row {
+    padding-inline: var(--space-4);
+  }
+
+  .kern-units-open {
+    padding-inline: var(--space-4);
+  }
+
+  .kern-units-panel {
+    contain: none;
+    min-height: 0;
+    max-height: 30rem;
+  }
+
+  .kern-units[data-layout='map'] .kern-units-group {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+  }
+
+  .kern-units-foot {
+    padding-inline: var(--space-4);
+  }
+
+  /* Lines are short here, so a note may run to more of them before it is cut. */
+  .kern-units-note {
+    -webkit-line-clamp: 7;
+    line-clamp: 7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-units *,
+  .kern-units *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

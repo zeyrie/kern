@@ -1,0 +1,43 @@
+---
+// Preview: a link that shows where it leads. A small mark stands before the link text; on hover
+// or keyboard focus a card opens under it with the destination's picture (if given), its site
+// and its title. Everything in the card is written by the author at build time: nothing is
+// fetched from the destination when the page is read. No JavaScript.
+// On touch screens there is no hover, so the card stays closed and the link is a plain link.
+import { BookOpen, FileText, GitBranch, Globe, Play } from 'lucide-react';
+
+interface Props {
+  href: string;
+  /** The destination's own title: "anomalyco/opencode". */
+  title: string;
+  /** Its site, shown small above the title. Taken from `href` when left out. */
+  site?: string;
+  /** One sentence about it, under the title. */
+  note?: string;
+  /** A picture of it, e.g. its social card: an imported image or an address. */
+  image?: string | { src: string };
+  /** What it is, which chooses the mark: a site (default), a repository, documentation, a paper or a video. */
+  kind?: 'site' | 'repo' | 'docs' | 'paper' | 'video';
+}
+const { href, title, note, image, kind = 'site' } = Astro.props;
+let site = Astro.props.site;
+if (!site) {
+  try {
+    site = new URL(href).hostname.replace(/^www\./, '');
+  } catch {
+    site = undefined;
+  }
+}
+const Mark = { site: Globe, repo: GitBranch, docs: BookOpen, paper: FileText, video: Play }[kind];
+const src = typeof image === 'string' ? image : image?.src;
+---
+
+<span class="kern-preview"
+  ><a href={href}><Mark aria-hidden="true" /><slot /></a><span class="kern-preview-card" aria-hidden="true"
+    >{src && <img src={src} alt="" loading="lazy" decoding="async" />}<span class="kern-preview-text"
+      >{site && <span class="kern-tag"><Mark />{site}</span>}<span class="kern-preview-title">{title}</span>{
+        note && <span class="kern-preview-note">{note}</span>
+      }</span
+    ></span
+  ></span
+>

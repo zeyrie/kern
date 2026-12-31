@@ -1,0 +1,63 @@
+{
+  "name": "Relay",
+  "source": "Our own mix: the blue of IBM Carbon (#0f62fe) on its Gray 100 (#161616), the orange of Cloudflare (#ff5e1f) as the signal, Inter as on Cloudflare's docs, IBM Plex Mono for labels as OpenCode sets them.",
+  "fonts": {
+    "text": "Inter",
+    "display": "Inter",
+    "ui": "IBM Plex Mono",
+    "mono": "IBM Plex Mono"
+  },
+  "type": {
+    "base": 19,
+    "ratio": 1.25,
+    "voice": {
+      "display": {
+        "weight": 700,
+        "tracking": -0.035
+      },
+      "heading": {
+        "weight": 600,
+        "tracking": -0.02
+      },
+      "stat": {
+        "weight": 700,
+        "tracking": -0.035
+      },
+      "ui": {
+        "weight": 500,
+        "tracking": 0.02
+      }
+    },
+    "justify": false
+  },
+  "radius": {
+    "s": 3,
+    "m": 6
+  },
+  "color": {
+    "neutral": {
+      "h": 89.9,
+      "c": 0
+    },
+    "accent": {
+      "h": 262,
+      "c": 0.2
+    },
+    "signal": {
+      "h": 38.8,
+      "c": 0.2
+    },
+    "canvas": {
+      "light": {
+        "l": 1,
+        "c": 0,
+        "h": 89.9
+      },
+      "dark": {
+        "l": 0.2002,
+        "c": 0,
+        "h": 89.9
+      }
+    }
+  }
+}

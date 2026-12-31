@@ -1,0 +1,16 @@
+---
+interface Props {
+  kicker?: string;
+  title: string;
+  dek?: string;
+  meta?: string;
+}
+const { kicker, title, dek, meta } = Astro.props;
+---
+
+<header class="kern-header">
+  {kicker && <p class="kern-label kern-kicker">{kicker}</p>}
+  <h1 class="kern-title">{title}</h1>
+  {dek && <p class="kern-dek">{dek}</p>}
+  {meta && <p class="kern-label kern-meta">{meta}</p>}
+</header>

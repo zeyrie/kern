@@ -1,0 +1,1689 @@
+/* Kern kit styles. Every value comes from the theme tokens (tokens/dist/<theme>.css). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--font-text);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- Bar ---------------------------------------------------------------------------- */
+/* Stays at the top: language, light or dark, sound. */
+
+:root {
+  --kern-bar-height: var(--space-7);
+}
+
+.kern-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--kern-bar-height);
+  padding-inline: var(--grid-page-padding);
+}
+
+/* No edges and no band of colour: the bar is clear, and the page blurs and thins out only as it
+   reaches the very top of the window, and again at the foot. */
+.kern-topbar::before,
+body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--color-surface-canvas) 85%, transparent), transparent);
+  backdrop-filter: blur(var(--space-2));
+  mask-image: linear-gradient(to bottom, var(--color-text-primary), transparent);
+  pointer-events: none;
+}
+
+body::after {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 9;
+  height: var(--space-7);
+  background: linear-gradient(to top, color-mix(in oklab, var(--color-surface-canvas) 85%, transparent), transparent);
+  mask-image: linear-gradient(to top, var(--color-text-primary), transparent);
+}
+
+/* Switching light and dark: the new scheme spreads from the button in a growing circle (the
+   script in Bar.astro animates it). The browser's default cross-fade is switched off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* `kern check` photographs the page a window at a time; the fades would grey every seam. */
+[data-kern-capture] body::after,
+[data-kern-capture] .kern-topbar {
+  display: none;
+}
+
+.kern-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  height: 100%;
+}
+
+/* The controls sit at the window's edge, clear of the text column. Where a title or a wide
+   figure still passes beneath them, each has a soft patch of the page behind it. */
+.kern-topbar-button,
+.kern-topbar-menu summary {
+  background: color-mix(in oklab, var(--color-surface-canvas) 80%, transparent);
+  backdrop-filter: blur(var(--space-2));
+}
+
+.kern-topbar-button,
+.kern-topbar-menu summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--space-6);
+  height: var(--space-6);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  list-style: none;
+  transition:
+    color var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.kern-topbar-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.kern-topbar-button:hover,
+.kern-topbar-menu summary:hover,
+.kern-topbar-menu[open] summary,
+.kern-topbar-sound[aria-pressed='true'] {
+  color: var(--color-text-primary);
+}
+
+.kern-topbar-button:hover,
+.kern-topbar-menu summary:hover,
+.kern-topbar-menu[open] summary {
+  background: var(--color-surface-sunken);
+}
+
+.kern-topbar svg {
+  width: var(--leading-label);
+  height: var(--leading-label);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-topbar-menu summary svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  transition: rotate var(--duration-quick) var(--ease-out);
+}
+
+.kern-topbar-menu[open] summary svg {
+  rotate: 180deg;
+}
+
+/* The icon shows the state: a moon when the page is dark, a crossed speaker when sound is off. */
+.kern-topbar-dark,
+.kern-topbar-on,
+.kern-topbar-sound[aria-pressed='true'] .kern-topbar-off {
+  display: none;
+}
+
+.kern-topbar-sound[aria-pressed='true'] .kern-topbar-on {
+  display: block;
+}
+
+[data-mode='dark'] .kern-topbar-light {
+  display: none;
+}
+
+[data-mode='dark'] .kern-topbar-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode='light']) .kern-topbar-light {
+    display: none;
+  }
+
+  :root:not([data-mode='light']) .kern-topbar-dark {
+    display: block;
+  }
+}
+
+/* Sound is offered only on a page with something to hear. */
+:root:not(:has([data-kern-sound])) .kern-topbar-sound {
+  display: none;
+}
+
+.kern-topbar-menu {
+  position: relative;
+}
+
+.kern-topbar-menu ul {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 11rem;
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-m);
+  background: var(--color-surface-raised);
+  list-style: none;
+}
+
+.kern-topbar-menu a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.kern-topbar-menu a:hover,
+.kern-topbar-menu a[aria-current='page'] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-topbar,
+  .kern-topbar * {
+    transition: none;
+  }
+}
+
+/* ---- Page grid ---------------------------------------------------------------------- */
+/* Narrow: one text column. Wide: rail | text | margin. The rail's track is as wide as the
+   margin's, so the text column sits in the centre of the page. */
+
+.kern-page {
+  --kern-wide: 100%;
+  display: grid;
+  grid-template-columns:
+    minmax(var(--grid-page-padding), 1fr)
+    [rail-start text-start] minmax(0, var(--grid-measure)) [text-end margin-start margin-end]
+    minmax(var(--grid-page-padding), 1fr);
+  /* The bar already stands above the page; the title follows it closely. */
+  padding-block: var(--space-6) var(--space-8);
+}
+
+@media (min-width: 82rem) {
+  .kern-page {
+    --kern-wide: calc(100% + var(--grid-gutter) + var(--grid-margin));
+    grid-template-columns:
+      minmax(0, 1fr)
+      [rail-start] var(--grid-margin)
+      [text-start] var(--grid-measure)
+      [text-end margin-start] var(--grid-margin)
+      [margin-end] minmax(0, 1fr);
+    column-gap: var(--grid-gutter);
+    padding-block: var(--space-8) var(--space-10);
+  }
+}
+
+.kern-header,
+.kern-footer {
+  grid-column: text-start / margin-end;
+}
+
+.kern-article {
+  grid-column: text-start / text-end;
+  min-width: 0;
+}
+
+.kern-article > *,
+.kern-article > * + *,
+.kern-section > * + * {
+  margin-top: var(--space-5);
+}
+
+/* ---- Type voices -------------------------------------------------------------------- */
+
+.kern-label,
+.kern-tag {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* The theme's UI voice: kicker, metadata, table heads, stat labels. */
+.kern-label {
+  font-family: var(--font-ui);
+  font-weight: var(--ui-weight);
+  letter-spacing: var(--ui-tracking);
+}
+
+/* Always mono: figure chrome, section numbers, anything that speaks for the machine. */
+.kern-tag {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: 0.07em;
+}
+
+.kern-article h2,
+.kern-article h3 {
+  margin-bottom: 0;
+  font-family: var(--font-display);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  text-wrap: balance;
+}
+
+.kern-article h2 {
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+}
+
+.kern-article h3 {
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+}
+
+.kern-article p {
+  margin-bottom: 0;
+  text-wrap: pretty;
+}
+
+/* Running prose on a wide page follows the theme: justified, where the line is long enough to
+   carry it, with hyphenation so word spaces stay even; or ragged right. Everything shorter
+   (notes, captions, lists, callouts) and every narrow screen stays ragged. */
+@media (min-width: 82rem) {
+  .kern-article > p,
+  .kern-section > p {
+    text-align: var(--prose-align);
+    /* Justified text is not set `pretty`: that breaks a line early to avoid a short last one, and justifying that line opens wide gaps. */
+    text-wrap: var(--prose-wrap);
+    hyphens: var(--prose-hyphens);
+    hyphenate-limit-chars: 7 3 3;
+    /* The plain hyphen, which every font file has: the typographic one would fetch two more files. */
+    -webkit-hyphenate-character: '-';
+    hyphenate-character: '-';
+  }
+
+  /* Inline code and addresses never break across lines. */
+  .kern-article > p code,
+  .kern-section > p code {
+    hyphens: none;
+  }
+}
+
+.kern-article a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-accent-line);
+  text-decoration-thickness: var(--stroke-hairline);
+  text-underline-offset: 0.2em;
+}
+
+.kern-article a:hover {
+  color: var(--color-accent-ink);
+}
+
+/* Selected text takes a tint of the theme's accent. */
+::selection {
+  background: color-mix(in oklab, var(--color-accent-ink) 22%, transparent);
+}
+
+:focus-visible {
+  outline: var(--stroke-rule) solid var(--color-focus-ring);
+  outline-offset: var(--space-1);
+}
+
+.kern-article :not(pre) > code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+}
+
+/* ---- Header ------------------------------------------------------------------------- */
+
+.kern-header {
+  padding-bottom: var(--space-6);
+  margin-bottom: var(--space-6);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-header .kern-kicker {
+  color: var(--color-accent-ink);
+}
+
+.kern-title {
+  /* The kicker belongs to the title: it sits closer to it than anything else in the header. */
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  text-wrap: balance;
+}
+
+.kern-dek {
+  max-width: var(--grid-measure);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+  font-weight: 380;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.kern-meta {
+  /* The meta line stands apart from the title and summary above it. */
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 82rem) {
+  .kern-header {
+    padding-bottom: var(--space-7);
+    margin-bottom: var(--space-8);
+  }
+
+  .kern-dek {
+    margin-top: var(--space-5);
+  }
+}
+
+/* ---- Contents rail ------------------------------------------------------------------ */
+
+.kern-contents {
+  display: none;
+}
+
+@media (min-width: 82rem) {
+  .kern-contents {
+    display: block;
+    grid-column: rail-start / text-start;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--kern-bar-height) + var(--space-6));
+    max-width: var(--grid-rail);
+    padding-top: var(--space-2);
+  }
+
+  /* A faint track runs the length of the list; the current section's mark sits on it. */
+  .kern-contents ol {
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border-left: var(--stroke-hairline) solid var(--color-line-rule);
+    list-style: none;
+  }
+
+  .kern-contents li + li {
+    margin-top: var(--space-3);
+  }
+
+  .kern-contents a {
+    display: block;
+    margin-left: calc(-1 * var(--stroke-hairline));
+    padding-left: var(--space-3);
+    border-left: var(--stroke-rule) solid transparent;
+    font-family: var(--font-ui);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  .kern-contents a:hover,
+  .kern-contents a[aria-current='true'] {
+    color: var(--color-text-primary);
+  }
+
+  .kern-contents a[aria-current='true'] {
+    border-left-color: var(--color-accent-ink);
+  }
+
+  /* With its script running, one mark glides along the track from section to section. */
+  .kern-contents[data-kern-glide] ol {
+    position: relative;
+  }
+
+  .kern-contents[data-kern-glide] a[aria-current='true'] {
+    border-left-color: transparent;
+  }
+
+  .kern-contents[data-kern-glide] ol::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--stroke-hairline));
+    top: var(--kern-mark-top);
+    width: var(--stroke-rule);
+    height: var(--kern-mark-height);
+    background: var(--color-accent-ink);
+    transition:
+      top var(--duration-quick) var(--ease-out),
+      height var(--duration-quick) var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kern-contents[data-kern-glide] ol::before {
+      transition: none;
+    }
+  }
+}
+
+/* ---- Section ------------------------------------------------------------------------ */
+
+.kern-section {
+  margin-top: var(--space-7);
+  scroll-margin-top: calc(var(--kern-bar-height) + var(--space-5));
+}
+
+/* On a wide page a new section gets a pause twice the largest gap inside a section (the one
+   around a figure), and opens across the whole width figures use: its rule and its heading
+   run as wide as the header's. */
+@media (min-width: 82rem) {
+  .kern-section {
+    margin-top: var(--space-9);
+    /* Its rule crosses the margin column, so it starts below a margin note still hanging from
+       the section before. */
+    clear: both;
+  }
+
+  .kern-section > .kern-section-no,
+  .kern-section > h2 {
+    width: var(--kern-wide);
+  }
+
+  /* A page that opens on a section: the header's own space is the pause. */
+  .kern-article > .kern-section:first-child {
+    margin-top: 0;
+  }
+}
+
+/* The number opens the section: two figures, then a hairline that runs out to the edge of the column. */
+.kern-section-no {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.kern-section-no::after {
+  content: '';
+  flex: 1;
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-section > .kern-section-no + h2 {
+  margin-top: var(--space-4);
+}
+
+.kern-section > h2 + * {
+  margin-top: var(--space-4);
+}
+
+/* A table, figure or list straight under a heading stands a little further off than a
+   paragraph does, so its own small labels do not read as part of the heading. */
+.kern-section > h2 + :not(p) {
+  margin-top: var(--space-5);
+}
+
+/* ---- Sidenote ----------------------------------------------------------------------- */
+
+.kern-noteref {
+  font-size: 0.65em;
+  line-height: 0;
+  vertical-align: super;
+  color: var(--color-accent-ink);
+}
+
+.kern-sidenote {
+  display: block;
+  margin: var(--space-4) 0;
+  padding-left: var(--space-4);
+  border-left: var(--stroke-hairline) solid var(--color-line-strong);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+  /* A note sits inside its paragraph; it does not take that paragraph's justified setting. */
+  text-align: start;
+  hyphens: manual;
+}
+
+.kern-sidenote .kern-tag {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-accent-ink);
+}
+
+@media (min-width: 82rem) {
+  .kern-sidenote {
+    float: right;
+    clear: right;
+    width: var(--grid-margin);
+    margin: var(--space-1) calc(-1 * (var(--grid-margin) + var(--grid-gutter))) var(--space-4) 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* A short rule ties a note in the margin to the page, so it does not read as a stray caption. */
+  .kern-sidenote::before,
+  .kern-code-note::before {
+    content: '';
+    display: block;
+    width: var(--space-5);
+    margin-bottom: var(--space-2);
+    border-top: var(--stroke-hairline) solid var(--color-line-strong);
+  }
+}
+
+/* ---- Figure ------------------------------------------------------------------------- */
+
+/* In a figure the accent is the theme's signal: what is happening there (a verdict, the step
+   being played, a packet on a link). The accent proper is for reading: links, the contents
+   marker, focus. A theme without a signal has the two the same. */
+.kern-figure,
+.kern-trace {
+  --color-accent-ink: var(--color-signal-ink);
+  --color-accent-line: var(--color-signal-line);
+  --color-accent-soft: var(--color-signal-soft);
+}
+
+.kern-figure {
+  margin-inline: 0;
+}
+
+.kern-article > .kern-figure,
+.kern-section > .kern-figure {
+  margin-top: var(--space-6);
+}
+
+.kern-figure + * {
+  margin-top: var(--space-6);
+}
+
+.kern-figure.kern-wide {
+  width: var(--kern-wide);
+}
+
+.kern-figure > .kern-tag {
+  margin-bottom: var(--space-3);
+}
+
+.kern-figure figcaption {
+  margin-top: var(--space-3);
+  max-width: var(--grid-measure);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 82rem) {
+  .kern-article > .kern-figure,
+  .kern-section > .kern-figure,
+  .kern-figure + * {
+    margin-top: var(--space-7);
+  }
+}
+
+/* ---- Code block --------------------------------------------------------------------- */
+
+.kern-code {
+  position: relative;
+}
+
+.kern-code-frame {
+  position: relative;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+  overflow: hidden;
+}
+
+.kern-code-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* All code: a CodeBlock's, and plain fenced blocks in the prose. */
+.kern-article pre {
+  --astro-code-foreground: var(--color-text-primary);
+  --astro-code-background: transparent;
+  --astro-code-token-keyword: var(--color-syntax-keyword);
+  --astro-code-token-string: var(--color-syntax-string);
+  --astro-code-token-string-expression: var(--color-syntax-string);
+  --astro-code-token-function: var(--color-syntax-function);
+  --astro-code-token-constant: var(--color-syntax-constant);
+  --astro-code-token-comment: var(--color-syntax-comment);
+  --astro-code-token-parameter: var(--color-text-primary);
+  --astro-code-token-punctuation: var(--color-text-primary);
+  --astro-code-token-link: var(--color-accent-ink);
+  margin: 0;
+  padding: var(--space-4) 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+  tab-size: 2;
+}
+
+/* A fenced block has no CodeBlock around it, so it carries the frame itself. */
+.kern-article pre:not(.kern-code pre) {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+}
+
+.kern-article pre code {
+  font: inherit;
+}
+
+.kern-code pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font: inherit;
+}
+
+.kern-code .line {
+  display: inline-block;
+  width: 100%;
+  padding-inline: var(--space-4);
+  border-left: var(--stroke-rule) solid transparent;
+}
+
+.kern-code .line.kern-mark {
+  /* The theme's own accent, faint: warm in a warm theme, cool in a cool one. */
+  background: color-mix(in oklab, var(--color-accent-ink) 8%, var(--color-surface-raised));
+  border-left-color: var(--color-accent-ink);
+}
+
+/* Copy: quiet until the reader is over the block or tabs to it. */
+.kern-code-copy {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    color var(--duration-quick) var(--ease-out);
+}
+
+.kern-code-frame:hover .kern-code-copy,
+.kern-code-copy:focus-visible,
+.kern-code-copy[data-copied] {
+  opacity: 1;
+}
+
+.kern-code-copy:hover,
+.kern-code-copy[data-copied] {
+  color: var(--color-text-primary);
+}
+
+.kern-code-copy svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-code-copied,
+.kern-code-copy[data-copied] .kern-code-uncopied {
+  display: none;
+}
+
+.kern-code-copy[data-copied] .kern-code-copied {
+  display: block;
+}
+
+/* Under the file name bar when there is one. */
+.kern-code-head ~ .kern-code-copy {
+  top: calc(var(--leading-label) + 2 * var(--space-2) + var(--stroke-hairline) + var(--space-2));
+}
+
+@media (min-width: 82rem) {
+  .kern-code-head ~ .kern-code-copy {
+    top: calc(var(--leading-label) + 2 * var(--space-3) + var(--stroke-hairline) + var(--space-2));
+  }
+}
+
+/* A touch screen has no hover: the button is always there. */
+@media (hover: none) {
+  .kern-code-copy {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-code-copy {
+    transition: none;
+  }
+}
+
+.kern-code-note {
+  margin-top: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: var(--stroke-hairline) solid var(--color-line-strong);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+.kern-code-note .kern-tag {
+  margin-bottom: var(--space-1);
+  color: var(--color-accent-ink);
+}
+
+.kern-code-note p:not(.kern-tag) {
+  margin: 0;
+}
+
+@media (min-width: 82rem) {
+  .kern-code-head {
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .kern-code pre {
+    padding-block: var(--space-5);
+  }
+
+  .kern-article pre:not(.kern-code pre) {
+    padding: var(--space-5);
+  }
+
+  .kern-code .line {
+    padding-inline: calc(var(--space-5) - var(--stroke-rule)) var(--space-5);
+  }
+
+  /* The note sits in the margin, level with the line it is about. */
+  .kern-code-note {
+    position: absolute;
+    left: calc(100% + var(--grid-gutter));
+    top: calc(var(--leading-label) + 2 * var(--space-3) + var(--space-5) + (var(--kern-note-line) - 1) * var(--leading-code));
+    width: var(--grid-margin);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* ---- Stats -------------------------------------------------------------------------- */
+
+.kern-stats {
+  display: grid;
+  grid-template-columns: repeat(var(--kern-count), minmax(0, 1fr));
+  margin: var(--space-6) 0 0;
+  border-top: var(--stroke-hairline) solid var(--color-line-strong);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-stat {
+  padding: var(--space-3) var(--space-3) var(--space-4);
+}
+
+.kern-stat:first-child {
+  padding-left: 0;
+}
+
+.kern-stat + .kern-stat {
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  /* As large as a section heading, never larger: nothing in a section outranks its heading. */
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: var(--stat-weight);
+  letter-spacing: var(--stat-tracking);
+  white-space: nowrap;
+}
+
+.kern-stat dt {
+  margin-top: var(--space-2);
+}
+
+.kern-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+@media (min-width: 82rem) {
+  .kern-stats {
+    margin-top: var(--space-6);
+  }
+
+  .kern-stat {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+}
+
+/* ---- Rank bars ---------------------------------------------------------------------- */
+
+.kern-bars ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--stroke-hairline) solid var(--color-line-strong);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-bar-row {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 5.5rem) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.kern-bar-row:nth-child(odd) {
+  background: var(--color-surface-sunken);
+}
+
+.kern-bar-rank,
+.kern-bar-count {
+  color: var(--color-text-muted);
+}
+
+.kern-bar-label {
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-bar-track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-4);
+}
+
+.kern-bar {
+  flex: 0 0 auto;
+  width: calc(var(--kern-value) * 1% - var(--kern-value) * 0.03rem);
+  min-width: var(--space-1);
+  height: var(--space-4);
+  border-radius: var(--stroke-hairline);
+  background: var(--color-data-1);
+}
+
+.kern-bar[data-tone='negative'] {
+  background: var(--color-status-negative);
+}
+
+.kern-bar[data-tone='positive'] {
+  background: var(--color-status-positive);
+}
+
+.kern-bar[data-tone='caution'] {
+  background: var(--color-status-caution);
+}
+
+.kern-bar[data-tone='accent'] {
+  background: var(--color-accent-ink);
+}
+
+@media (min-width: 82rem) {
+  .kern-bar-row {
+    grid-template-columns: var(--space-5) 8rem minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .kern-bar {
+    height: calc(var(--space-4) + var(--space-1));
+  }
+}
+
+/* ---- Tables (written as plain Markdown tables) ----------------------------------------
+   Ruled rows under a tinted head, across the wide width: a table is a figure, not a paragraph.
+   Columns of numbers are set right (`---:` in Markdown) and line up on their digits. */
+
+.kern-article table {
+  width: var(--kern-wide);
+  border-collapse: collapse;
+  border-top: var(--stroke-hairline) solid var(--color-line-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.kern-article :is(th, td) {
+  padding: var(--space-3) calc(var(--space-1) + var(--space-1) / 2);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.kern-article th {
+  border-bottom-color: var(--color-line-strong);
+  background: color-mix(in oklab, var(--color-text-primary) 4%, var(--color-surface-canvas));
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* On narrow screens the first column gives way so the numbers stay on one line. */
+.kern-article td:first-child {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* A phone has no room to spare: the outer cells sit on the table's edges. */
+@media (max-width: 82rem) {
+  .kern-article :is(th, td):first-child {
+    padding-left: 0;
+  }
+
+  .kern-article :is(th, td):last-child {
+    padding-right: 0;
+  }
+
+  .kern-article th:first-child {
+    padding-left: var(--space-1);
+  }
+}
+
+@media (min-width: 82rem) {
+  .kern-article :is(th, td) {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .kern-article td:first-child {
+    font-size: inherit;
+    line-height: inherit;
+  }
+}
+
+.kern-article :is(th, td):is([align='right'], [style*='right']) {
+  text-align: right;
+}
+
+.kern-article td:is([align='right'], [style*='right']) {
+  white-space: nowrap;
+}
+
+/* ---- Callout ------------------------------------------------------------------------ */
+
+.kern-callout {
+  --kern-tone: var(--color-accent-ink);
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) 0;
+  border-block: var(--stroke-hairline) solid var(--color-line-rule);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-callout > .kern-tag {
+  color: var(--kern-tone);
+}
+
+.kern-callout p {
+  margin: 0;
+}
+
+/* Warnings and outcomes get a tint and a coloured edge; a plain note stays quiet. */
+.kern-callout:not([data-tone='note']) {
+  padding-inline: var(--space-4);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  /* A clean raised surface in either scheme; the edge and the label carry the tone. A tint of
+     the tone turns muddy on a cool canvas. */
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-left: var(--stroke-rule) solid var(--kern-tone);
+  background: var(--color-surface-raised);
+}
+
+.kern-callout[data-tone='caution'] {
+  --kern-tone: var(--color-status-caution);
+}
+
+.kern-callout[data-tone='negative'] {
+  --kern-tone: var(--color-status-negative);
+}
+
+.kern-callout[data-tone='positive'] {
+  --kern-tone: var(--color-status-positive);
+}
+
+.kern-callout[data-tone='info'] {
+  --kern-tone: var(--color-status-info);
+}
+
+@media (min-width: 82rem) {
+  /* Every label has the same column, so the text of neighbouring callouts starts on one line.
+     It holds a two-word label; a longer one wraps. */
+  .kern-callout {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0;
+    /* The label shares a baseline with the first line beside it. */
+    align-items: baseline;
+    padding-block: var(--space-4);
+  }
+
+  .kern-callout > .kern-tag {
+    width: 7rem;
+    padding-right: var(--space-4);
+  }
+
+  .kern-callout:not([data-tone='note']) {
+    padding-inline: var(--space-4);
+  }
+
+}
+
+/* ---- Steps -------------------------------------------------------------------------- */
+
+.kern-steps ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: kern-step;
+}
+
+.kern-steps li {
+  position: relative;
+  padding-left: calc(var(--space-6) + var(--space-2));
+  counter-increment: kern-step;
+}
+
+.kern-steps li + li {
+  margin-top: var(--space-4);
+}
+
+.kern-steps li::before {
+  content: counter(kern-step);
+  position: absolute;
+  left: 0;
+  top: calc((var(--leading-body) - var(--space-5) - var(--space-1) / 2) / 2);
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-5) + var(--space-1) / 2);
+  height: calc(var(--space-5) + var(--space-1) / 2);
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1;
+}
+
+.kern-steps li > p {
+  margin: 0;
+}
+
+@media (min-width: 82rem) {
+  .kern-steps li {
+    padding-left: var(--space-7);
+  }
+
+  .kern-steps li + li {
+    margin-top: calc(var(--space-4) + var(--space-1));
+  }
+}
+
+/* ---- Pull quote --------------------------------------------------------------------- */
+
+.kern-quote {
+  margin-inline: 0;
+  padding: var(--space-1) 0 var(--space-1) calc(var(--space-4) + var(--space-1));
+  border-left: var(--stroke-rule) solid var(--color-line-strong);
+}
+
+.kern-article > .kern-quote,
+.kern-section > .kern-quote {
+  margin-top: var(--space-7);
+}
+
+.kern-quote p {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-style: italic;
+  letter-spacing: -0.006em;
+  text-wrap: balance;
+}
+
+.kern-quote footer {
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 82rem) {
+  .kern-quote {
+    padding-left: var(--space-6);
+  }
+}
+
+/* ---- Status list -------------------------------------------------------------------- */
+
+.kern-status {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-status-entry {
+  --kern-tone: var(--color-text-muted);
+  --kern-soft: var(--color-surface-sunken);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+}
+
+.kern-status-entry + .kern-status-entry {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-status-entry[data-tone='positive'] {
+  --kern-tone: var(--color-status-positive);
+  --kern-soft: var(--color-status-positive-soft);
+}
+
+.kern-status-entry[data-tone='caution'] {
+  --kern-tone: var(--color-status-caution);
+  --kern-soft: var(--color-status-caution-soft);
+}
+
+.kern-status-entry[data-tone='negative'] {
+  --kern-tone: var(--color-status-negative);
+  --kern-soft: var(--color-status-negative-soft);
+}
+
+.kern-status-entry[data-tone='info'] {
+  --kern-tone: var(--color-status-info);
+  --kern-soft: var(--color-status-info-soft);
+}
+
+.kern-status-date {
+  align-self: center;
+}
+
+.kern-status-badge {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--space-4);
+  background: var(--kern-soft);
+  color: var(--kern-tone);
+}
+
+.kern-status-entry h3,
+.kern-status-body {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* The state sits beside the title, so both are read in one glance. */
+.kern-status-entry h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.kern-status-body {
+  color: var(--color-text-secondary);
+}
+
+.kern-status-body > * {
+  margin: 0;
+}
+
+@media (min-width: 82rem) {
+  .kern-status {
+    margin-top: var(--space-6);
+  }
+
+  .kern-status-entry + .kern-status-entry {
+    margin-top: var(--space-6);
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* Dates move into the margin (the rail belongs to the contents, which stays in view while
+     scrolling); a dot on a hairline marks each entry. */
+  .kern-status-date {
+    position: absolute;
+    left: calc(100% + var(--grid-gutter));
+    white-space: nowrap;
+    top: calc((var(--leading-h3) - var(--leading-label)) / 2);
+  }
+
+  .kern-status-entry::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--space-5) - var(--space-1));
+    top: calc(var(--leading-h3) / 2 - var(--space-1));
+    width: calc(var(--space-2) + var(--stroke-hairline));
+    height: calc(var(--space-2) + var(--stroke-hairline));
+    border-radius: 50%;
+    background: var(--kern-tone);
+  }
+
+  .kern-status-entry:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--space-5));
+    top: calc(var(--leading-h3) / 2);
+    bottom: calc(-1 * (var(--space-6) + var(--leading-h3) / 2));
+    width: var(--stroke-hairline);
+    background: var(--color-line-rule);
+    z-index: -1;
+  }
+
+  .kern-status-body {
+    max-width: calc(var(--grid-measure) - var(--space-7));
+  }
+}
+
+/* ---- Footer ------------------------------------------------------------------------- */
+
+.kern-footer {
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* ---- Enter: static figures draw themselves in, once, when first scrolled into view ----
+   The page's head script sets data-kern-motion on <html> when motion is welcome, and
+   data-kern-seen on each [data-kern-enter] as it comes into view. Without the script, with
+   reduced motion, and in `kern check`, none of these rules apply and the figure is simply drawn. */
+
+/* RankBars: each bar grows from the axis, in rank order; its value follows. */
+.kern-bar {
+  transform-origin: left;
+  transition: scale var(--duration-scene) var(--ease-out) calc(var(--kern-i, 0) * var(--duration-instant) / 2);
+}
+
+.kern-bar + span,
+.kern-bar-count {
+  transition: opacity var(--duration-settle) var(--ease-out) calc(var(--duration-settle) + var(--kern-i, 0) * var(--duration-instant) / 2);
+}
+
+[data-kern-motion] .kern-bars:not([data-kern-seen]) .kern-bar {
+  scale: 0 1;
+}
+
+[data-kern-motion] .kern-bars:not([data-kern-seen]) :is(.kern-bar + span, .kern-bar-count) {
+  opacity: 0;
+}
+
+/* Stats: the numbers rise into place one after another. */
+.kern-stat {
+  transition:
+    opacity var(--duration-scene) var(--ease-out) calc(var(--kern-i, 0) * var(--duration-instant)),
+    translate var(--duration-scene) var(--ease-out) calc(var(--kern-i, 0) * var(--duration-instant));
+}
+
+[data-kern-motion] .kern-stats:not([data-kern-seen]) .kern-stat {
+  opacity: 0;
+  translate: 0 var(--space-3);
+}
+
+/* CodeBlock: the marked lines light up after the code is in view. */
+.kern-code .line.kern-mark {
+  transition:
+    background-color var(--duration-scene) var(--ease-out) var(--duration-settle),
+    border-color var(--duration-scene) var(--ease-out) var(--duration-settle);
+}
+
+[data-kern-motion] .kern-code:not([data-kern-seen]) .line.kern-mark {
+  background-color: transparent;
+  border-left-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-bar,
+  .kern-bar + span,
+  .kern-bar-count,
+  .kern-stat,
+  .kern-code .line.kern-mark {
+    transition: none;
+  }
+}
+
+/* ---- Screen readers: text for those who cannot see a figure, hidden but present ---- */
+
+.kern-sr {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--stroke-hairline);
+  height: var(--stroke-hairline);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+/* ---- Tips: a control says what it does, and its key, on hover or focus ---- */
+
+[data-kern-tip] {
+  position: relative;
+}
+
+[data-kern-tip]::after {
+  content: attr(data-kern-tip);
+  position: absolute;
+  inset: auto auto calc(100% + var(--space-2)) 50%;
+  z-index: 3;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-text-primary);
+  color: var(--color-surface-canvas);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% var(--space-1);
+  pointer-events: none;
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    translate var(--duration-quick) var(--ease-out);
+}
+
+[data-kern-tip]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: var(--duration-settle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-kern-tip]::after {
+    transition: none;
+  }
+}
+
+/* A tip on a control in a figure's top right corner opens below it and leftwards, so it stays
+   inside the figure and on the page. */
+[data-kern-tip][data-kern-tip-end]::after {
+  inset: calc(100% + var(--space-2)) 0 auto auto;
+  translate: 0 calc(-1 * var(--space-1));
+}
+
+[data-kern-tip][data-kern-tip-end]:is(:hover, :focus-visible)::after {
+  translate: 0 0;
+}
+
+/* ---- Rewind: a figure un-playing itself before a replay (replay.tsx) ---- */
+
+.kern-warp {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* Rewinding follows the clock closely: nothing lags behind it. */
+[data-kern-rewind] * {
+  transition-duration: var(--duration-instant) !important;
+}
+
+/* ---- Links: a list of places to go; the one pointed at comes forward ---- */
+
+.kern-links {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.kern-links ul {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.kern-links li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  padding-block: var(--space-1);
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+/* The others step back. */
+.kern-links ul:has(li:hover, li:focus-within) li:not(:hover, :focus-within) {
+  opacity: 0.45;
+}
+
+.kern-article .kern-links a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-primary);
+  text-decoration: none;
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-article .kern-links li:is(:hover, :focus-within) a {
+  color: var(--color-accent-ink);
+}
+
+/* The mark slides in before the name and pushes it along; the arrow follows the name. */
+.kern-links svg {
+  flex: none;
+  width: 0;
+  height: 1em;
+  stroke-width: var(--stroke-rule);
+  opacity: 0;
+  transition:
+    width var(--duration-settle) var(--ease-out),
+    margin var(--duration-settle) var(--ease-out),
+    opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-links li:is(:hover, :focus-within) svg {
+  width: 1em;
+  opacity: 1;
+}
+
+.kern-links li:is(:hover, :focus-within) a svg:first-child {
+  margin-right: var(--space-2);
+}
+
+.kern-links li:is(:hover, :focus-within) a svg:last-child {
+  margin-left: var(--space-1);
+}
+
+.kern-links-note {
+  color: var(--color-text-secondary);
+}
+
+.kern-links-meta {
+  margin-left: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
+  opacity: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-links li:is(:hover, :focus-within) .kern-links-meta {
+  opacity: 1;
+}
+
+/* Nothing can be pointed at on a touch screen: say it all. */
+@media (hover: none) {
+  .kern-links-meta {
+    display: block;
+    margin-left: 0;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 48rem) {
+  .kern-links ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kern-links li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-links li,
+  .kern-links a,
+  .kern-links svg,
+  .kern-links-meta {
+    transition: none;
+  }
+}
+
+/* ---- Preview: a link that shows where it leads ---- */
+
+.kern-preview {
+  position: relative;
+}
+
+.kern-preview svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.3em;
+  stroke-width: var(--stroke-rule);
+  vertical-align: -0.08em;
+}
+
+.kern-preview-card {
+  position: absolute;
+  inset: 100% auto auto 0;
+  z-index: 4;
+  display: none;
+  width: 20rem;
+  max-width: 80vw;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+  background: var(--color-surface-raised);
+  text-align: left;
+  hyphens: none;
+  animation: kern-preview-in var(--duration-settle) var(--ease-out) backwards;
+  /* The card repeats the link: it shows, it is not a second thing to press. */
+  pointer-events: none;
+}
+
+.kern-preview:is(:hover, :focus-within) .kern-preview-card {
+  display: block;
+}
+
+@keyframes kern-preview-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--space-1));
+  }
+}
+
+.kern-preview-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.91;
+  object-fit: cover;
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-preview-text {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.kern-preview-text .kern-tag {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.kern-preview-title {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  line-height: var(--leading-small);
+  color: var(--color-text-primary);
+}
+
+.kern-preview-note {
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--color-text-secondary);
+}
+
+/* In a narrow window the card would leave the page: it rests along the bottom instead. */
+@media (max-width: 48rem) {
+  .kern-preview-card {
+    position: fixed;
+    inset: auto var(--space-4) var(--space-4);
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* No hover on touch: the link is a plain link. */
+@media (hover: none) {
+  .kern-preview .kern-preview-card {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-preview-card {
+    animation: none;
+  }
+}

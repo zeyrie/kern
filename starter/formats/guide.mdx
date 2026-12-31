@@ -1,0 +1,55 @@
+---
+title: __TITLE__
+kicker: Guide
+dek: What the reader will have working by the end, and what they need before starting.
+meta: __DATE__
+contents:
+  - { id: before, label: Before you start }
+  - { id: steps, label: Steps }
+  - { id: check, label: Check it worked }
+---
+
+import Section from '@kern/kit/Section.astro';
+import CodeBlock from '@kern/kit/CodeBlock.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Steps from '@kern/kit/Steps.astro';
+
+{/* A guide is followed, not read. One action per step, the command or code right under it,
+    and warnings before the step they apply to. Keep every `contents` id in step with a
+    <Section id>. */}
+
+<Section id="before" n={1} title="Before you start">
+
+List what the reader needs: access, versions, time.
+
+<Callout tone="caution">Anything that cannot be undone, said before the step that does it.</Callout>
+
+</Section>
+
+<Section id="steps" n={2} title="Steps">
+
+<Steps>
+
+1. **Do the first thing.** What it does and what the reader should see.
+2. **Do the second thing.** What it does and what the reader should see.
+3. **Do the third thing.** What it does and what the reader should see.
+
+</Steps>
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  first-command --flag
+  second-command
+  `}
+/>
+
+</Section>
+
+<Section id="check" n={3} title="Check it worked">
+
+Say how to confirm the result, and what to do if it differs.
+
+</Section>

@@ -1,0 +1,30 @@
+---
+// Ranked horizontal bars. `value` is a percentage of `max` (default 100).
+type Tone = 'accent' | 'positive' | 'caution' | 'negative';
+interface Props {
+  label?: string;
+  caption?: string;
+  unit?: string;
+  max?: number;
+  rows: { label: string; value: number; count?: string; tone?: Tone }[];
+}
+const { label, caption, unit = '%', max = 100, rows } = Astro.props;
+---
+
+<figure class="kern-figure kern-bars" data-kern-enter>
+  {label && <p class="kern-tag">{label}</p>}
+  <ol>
+    {rows.map((row, i) => (
+      <li class="kern-bar-row" style={`--kern-i: ${i}`}>
+        <span class="kern-bar-rank">{i + 1}</span>
+        <span class="kern-bar-label">{row.label}</span>
+        <span class="kern-bar-track">
+          <span class="kern-bar" data-tone={row.tone} style={`--kern-value: ${(row.value / max) * 100}`} />
+          <span>{row.value}{unit}</span>
+        </span>
+        <span class="kern-bar-count">{row.count}</span>
+      </li>
+    ))}
+  </ol>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

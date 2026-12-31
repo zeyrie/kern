@@ -1,0 +1,15 @@
+---
+interface Props {
+  items: { value: string; label: string }[];
+}
+const { items } = Astro.props;
+---
+
+<dl class="kern-stats" data-kern-enter style={`--kern-count: ${items.length}`}>
+  {items.map((item, i) => (
+    <div class="kern-stat" style={`--kern-i: ${i}`}>
+      <dt class="kern-label">{item.label}</dt>
+      <dd>{item.value}</dd>
+    </div>
+  ))}
+</dl>

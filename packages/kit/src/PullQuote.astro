@@ -1,0 +1,11 @@
+---
+interface Props {
+  cite?: string;
+}
+const { cite } = Astro.props;
+---
+
+<blockquote class="kern-quote">
+  <p><slot /></p>
+  {cite && <footer class="kern-label">{cite}</footer>}
+</blockquote>

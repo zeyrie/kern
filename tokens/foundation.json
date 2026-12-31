@@ -1,0 +1,210 @@
+{
+  "type": {
+    "steps": {
+      "label": -2,
+      "small": -1,
+      "body": 0,
+      "lead": 1,
+      "h3": 1,
+      "h2": 3,
+      "h1": 4,
+      "display": 5
+    },
+    "compact": {
+      "below": 720,
+      "baseScale": 0.9,
+      "steps": {
+        "display": 3,
+        "h1": 2,
+        "h2": 2
+      }
+    },
+    "leadingUnit": 4,
+    "monoScale": 0.9,
+    "leading": {
+      "label": 1.5,
+      "small": 1.5,
+      "body": 1.6,
+      "lead": 1.45,
+      "h3": 1.3,
+      "h2": 1.2,
+      "h1": 1.12,
+      "display": 1.06
+    }
+  },
+  "space": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96,
+    128
+  ],
+  "grid": {
+    "measure": 680,
+    "gutter": 48,
+    "margin": 232,
+    "rail": 176,
+    "wide": 960,
+    "full": 1200,
+    "pagePadding": 20
+  },
+  "motion": {
+    "duration": {
+      "instant": 120,
+      "quick": 200,
+      "settle": 320,
+      "scene": 600
+    },
+    "ease": {
+      "out": "cubic-bezier(0.2, 0, 0, 1)",
+      "inOut": "cubic-bezier(0.45, 0, 0.2, 1)"
+    }
+  },
+  "stroke": {
+    "hairline": 1,
+    "rule": 2
+  },
+  "color": {
+    "surface": {
+      "raised": {
+        "dl": 0.022,
+        "chroma": 0.8
+      },
+      "sunken": {
+        "dl": -0.028,
+        "chroma": 1.1
+      }
+    },
+    "contrast": {
+      "text/primary": {
+        "from": "neutral",
+        "ratio": 13,
+        "chroma": 0.7
+      },
+      "text/secondary": {
+        "from": "neutral",
+        "ratio": 7,
+        "chroma": 1
+      },
+      "text/muted": {
+        "from": "neutral",
+        "ratio": 4.7,
+        "chroma": 1
+      },
+      "line/rule": {
+        "from": "neutral",
+        "ratio": 1.35,
+        "chroma": 0.9
+      },
+      "line/strong": {
+        "from": "neutral",
+        "ratio": 3.1,
+        "chroma": 0.9
+      },
+      "accent/ink": {
+        "from": "accent",
+        "ratio": 5.5,
+        "chroma": 1
+      },
+      "accent/line": {
+        "from": "accent",
+        "ratio": 3.1,
+        "chroma": 1
+      },
+      "focus/ring": {
+        "from": "accent",
+        "ratio": 4.5,
+        "chroma": 1
+      },
+      "signal/ink": {
+        "from": "signal",
+        "ratio": 5.5,
+        "chroma": 1
+      },
+      "signal/line": {
+        "from": "signal",
+        "ratio": 3.1,
+        "chroma": 1
+      }
+    },
+    "soft": {
+      "dl": -0.035,
+      "chroma": 0.045
+    },
+    "status": {
+      "hues": {
+        "positive": 150,
+        "caution": 78,
+        "negative": 27,
+        "info": 245
+      },
+      "chroma": 0.13,
+      "ink": 4.7
+    },
+    "data": {
+      "hues": [
+        255,
+        30,
+        150,
+        320,
+        85,
+        200
+      ],
+      "chroma": 0.14,
+      "ratio": {
+        "light": 3.2,
+        "dark": 5.5
+      }
+    },
+    "syntax": {
+      "keyword": {
+        "from": "accent",
+        "ratio": 5,
+        "chroma": 1
+      },
+      "string": {
+        "hue": 150,
+        "chroma": 0.1,
+        "ratio": 5
+      },
+      "function": {
+        "hue": 295,
+        "chroma": 0.13,
+        "ratio": 5
+      },
+      "constant": {
+        "hue": 200,
+        "chroma": 0.1,
+        "ratio": 5
+      },
+      "comment": {
+        "from": "neutral",
+        "ratio": 4.7,
+        "chroma": 1
+      }
+    },
+    "mark": {
+      "hue": 95,
+      "light": {
+        "l": 0.92,
+        "c": 0.1
+      },
+      "dark": {
+        "l": 0.38,
+        "c": 0.06
+      }
+    }
+  },
+  "fontStacks": {
+    "Newsreader": "\"Newsreader Variable\", \"Newsreader\", Georgia, serif",
+    "Instrument Sans": "\"Instrument Sans Variable\", \"Instrument Sans\", system-ui, sans-serif",
+    "Commit Mono": "\"Commit Mono\", ui-monospace, Menlo, monospace",
+    "Inter": "\"Inter Variable\", \"Inter\", system-ui, sans-serif",
+    "IBM Plex Mono": "\"IBM Plex Mono\", ui-monospace, Menlo, monospace"
+  }
+}

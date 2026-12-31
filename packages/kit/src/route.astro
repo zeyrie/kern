@@ -1,0 +1,24 @@
+---
+// The one route of a Kern page: the theme, the page shell, and the project's content, once per
+// language. src/content.mdx is the main language; src/content.<code>.mdx adds another at <code>/.
+// Kern adds this route to the project when it builds; a project holds content, not this file.
+import '@kern/tokens/relay.css';
+import '@kern/kit/fonts/relay.css';
+import Page from '@kern/kit/Page.astro';
+import Header from '@kern/kit/Header.astro';
+import Contents from '@kern/kit/Contents.astro';
+import { paths, version } from '@kern/kit/languages.ts';
+
+export function getStaticPaths() {
+  return paths(import.meta.glob('/src/content*.mdx', { eager: true }));
+}
+
+const { Content, frontmatter, lang, languages } = version(import.meta.glob('/src/content*.mdx', { eager: true }), Astro.params.lang);
+const { title, kicker, dek, meta, contents, ui = {} } = frontmatter;
+---
+
+<Page title={title} description={dek} lang={lang} languages={languages} labels={ui} footer={ui.footer ?? 'Built with Kern'}>
+  <Header slot="header" kicker={kicker} title={title} dek={dek} meta={meta} />
+  {contents?.length > 0 && <Contents slot="rail" items={contents} label={ui.contents} />}
+  <Content />
+</Page>

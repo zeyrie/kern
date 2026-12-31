@@ -1,0 +1,21 @@
+---
+title: __TITLE__
+kicker: Essay
+dek: One or two sentences that say what this piece argues and why it matters.
+meta: __DATE__
+contents: []
+---
+
+import Sidenote from '@kern/kit/Sidenote.astro';
+import PullQuote from '@kern/kit/PullQuote.astro';
+
+{/* An essay is continuous prose. No contents rail; use ## headings only if it runs long.
+    Asides go in sidenotes; one pull quote at most. */}
+
+Open with the point, in plain words.<Sidenote n={1}>An aside that would interrupt the sentence goes here.</Sidenote>
+
+Develop it paragraph by paragraph.
+
+<PullQuote>The one sentence a reader should remember.</PullQuote>
+
+Close by saying what follows from it.

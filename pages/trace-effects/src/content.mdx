@@ -1,0 +1,197 @@
+---
+title: "What a trace can show"
+kicker: Explainer
+dek: Trace plays a process back as it happened. These are the things it can show while it does, and when each one earns its place.
+meta: Dec 30, 2026
+contents:
+  - { id: discover, label: Things found on the way }
+  - { id: race, label: Two ways, one clock }
+  - { id: kept, label: What stays behind }
+  - { id: held, label: Held and resumed }
+  - { id: controls, label: Play, pause, rewind }
+  - { id: enter, label: Figures that draw in }
+  - { id: sequence, label: A source and its diagram }
+  - { id: links, label: Links and tables }
+  - { id: map, label: A record, two ways }
+---
+
+import Section from '@kern/kit/Section.astro';
+import Figure from '@kern/kit/Figure.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Stats from '@kern/kit/Stats.astro';
+import RankBars from '@kern/kit/RankBars.astro';
+import CodeBlock from '@kern/kit/CodeBlock.astro';
+import Lanes from '@kern/kit/lanes/Lanes.astro';
+import Links from '@kern/kit/Links.astro';
+import Preview from '@kern/kit/Preview.astro';
+import Trace from '@kern/kit/trace/Trace.tsx';
+import UnitGrid from '@kern/kit/units/UnitGrid.tsx';
+import Sequence from '@kern/kit/sequence/Sequence.tsx';
+import Scene from '@kern/kit/scene/Scene.tsx';
+import { discover, race, repl, suspend, lanes, revalidate, blocks } from './scenes.ts';
+
+A trace is a transcript that plays: someone asks, something runs, an answer comes back. Everything
+on this page is the same block given different data. The examples are illustrations, not
+measurements.
+
+<Section id="discover" n={1} title="Things found on the way">
+
+A side panel need not be complete from the start. A line can bring items in: while it runs, the
+meter under the panel is scanned, and what it finds is locked in and counted. Until then the panel
+says that it is empty. The last step thinks before it answers.
+
+<Figure wide caption="Press play. The search brings two of thirty tools into the panel; the second script uses them.">
+  <Trace client:visible={{ rootMargin: '800px' }} {...discover} />
+</Figure>
+
+</Section>
+
+<Section id="race" n={2} title="Two ways, one clock">
+
+Give a trace a second transcript and the two play on the same clock. Each has a footer: a bar that
+is thick while the model thinks and thin while a call is out, a count of turns, and the time. The
+one that finishes first gets its tick first.
+
+<Figure wide caption="Five turns against two. A loop's ticks fill as it runs; a step's calls are tallied in its head.">
+  <Trace client:visible={{ rootMargin: '800px' }} {...race} />
+</Figure>
+
+</Section>
+
+<Section id="kept" n={3} title="What stays behind">
+
+A step can carry what it was called with, a size, and a tag on its result. A word in a line can be
+marked where it names something the panel holds, and the panel can say in a line what it is.
+
+<Figure wide caption="The second script reaches back for a value the first one left.">
+  <Trace client:visible={{ rootMargin: '800px' }} {...repl} />
+</Figure>
+
+</Section>
+
+<Section id="held" n={4} title="Held and resumed">
+
+When the story is two parts changing state, not one actor's sequence, it is a Scene. Its panels
+can hold code: a line at work, a line the script is held on, a panel that steps back while it is
+suspended, and a meter that says what it holds.
+
+<Figure wide caption="Watch the pause mark, the disk and the version.">
+  <Scene client:visible {...suspend} />
+</Figure>
+
+</Section>
+
+<Section id="controls" n={5} title="Play, pause, rewind">
+
+Nothing starts by itself. With the pointer over a figure, Space pauses and R replays; the buttons
+say so when hovered. A replay does not jump to the start: the trace un-plays itself under a band
+of distortion that sweeps up the figure, and then begins again.
+
+Links can show where they lead. Hover <Preview href="https://github.com/anomalyco/opencode" kind="repo" title="anomalyco/opencode" note="The open source AI coding agent.">OpenCode</Preview>,
+whose figures these effects were studied from: the card is written with the page, so nothing is
+fetched when it opens.
+
+<Callout>With reduced motion there is no rewind and no typing: the trace rests on finished steps.</Callout>
+
+</Section>
+
+<Section id="enter" n={6} title="Figures that draw in">
+
+The figures that do not play still arrive. The first time one scrolls into view, bars grow from
+the axis in rank order, numbers rise into place, a marked line lights up, and time sweeps across
+the lanes. It happens once; with reduced motion they are simply there. The values below are
+made up to show the motion.
+
+<Stats
+  items={[
+    { value: '11', label: 'Effects on Trace' },
+    { value: '4', label: 'Figures that rewind' },
+    { value: '0', label: 'Lines of page code' },
+  ]}
+/>
+
+<RankBars
+  label="Fig. 5 — Bars grow in rank order"
+  rows={[
+    { label: 'Trace', value: 82, tone: 'accent' },
+    { label: 'Scene', value: 61 },
+    { label: 'Gates', value: 44 },
+    { label: 'Cycle', value: 23 },
+  ]}
+/>
+
+<CodeBlock
+  file="scenes.ts"
+  langLabel="TypeScript"
+  mark={[2]}
+  code={`
+  { label: 'Agent',
+    think: true,
+    lines: ['Posted to #releases.'] }
+  `}
+>
+  <p slot="note">One word of data turns on the thinking dots.</p>
+</CodeBlock>
+
+<Figure wide caption="Time passes left to right across every lane at once.">
+  <Lanes title="Fig. 6 — Lanes are uncovered as time passes" {...lanes} />
+</Figure>
+
+</Section>
+
+<Section id="sequence" n={7} title="A source and its diagram">
+
+Sequence writes a file out and draws what it means beside it: each message appears between its
+actors as the line that sends it is written. Then a magnifying glass goes looking, rings what is
+wrong and says why, and the checks come in. The second variant is the fix; the figure closes
+like an iris and opens on it. The exchange illustrates how a cache revalidates a file; it is not a
+capture of a real server.
+
+<Figure wide caption="Press play, or pick a variant. The marked parts of the source are what differs between the two.">
+  <Sequence client:visible {...revalidate} />
+</Figure>
+
+</Section>
+
+<Section id="links" n={8} title="Links and tables">
+
+A list of links answers the pointer: the row pointed at comes forward with its mark and an arrow,
+the others step back, and what else there is to say about it appears at the end of the row.
+
+<Links
+  label="The figures these were studied from"
+  items={[
+    { href: 'https://github.com/anomalyco/opencode', name: 'OpenCode', note: 'an open source coding agent', meta: 'session replays', kind: 'repo' },
+    { href: 'https://verifpal.com', name: 'Verifpal', note: 'protocol verification', meta: 'the sequence figure', kind: 'docs' },
+    { href: 'https://symbolic.software', name: 'Symbolic Software', note: 'applied cryptography', meta: 'the magnifying glass', kind: 'site' },
+  ]}
+/>
+
+Tables are ruled rows under a tinted head, across the wide width. A column of numbers is set
+right and lines up on its digits. The numbers here are made up.
+
+| Figure | Plays | Steps | Sound |
+| --- | ---: | ---: | ---: |
+| Trace | 1,204 | 7 | yes |
+| Scene | 986 | 6 | yes |
+| Sequence | 412 | 2 | yes |
+| Lanes | — | — | no |
+
+</Section>
+
+<Section id="map" n={9} title="A record, two ways">
+
+UnitGrid shows every item of a record as one mark. The same data can be laid out as a map for
+looking things up: groups and their marks at the left, the chosen group's items at the right,
+one of them open. Both can be searched and filtered, an item names the items related to it, and
+each has a link to itself. Kinds differ by shape as well as colour.
+
+<Figure wide caption="The map layout. Search for a name, filter, press a mark or a row, follow a related item.">
+  <UnitGrid client:visible layout="map" title="Fig. 8 — The kit's blocks, as a map" footer="Kern kit · 19 blocks, Dec 30" download="kern-blocks.json" {...blocks} />
+</Figure>
+
+<Figure wide caption="The same record as a grid. A click pins a mark, so the pointer can reach its details.">
+  <UnitGrid client:visible title="Fig. 9 — The same record, as a grid" {...blocks} />
+</Figure>
+
+</Section>

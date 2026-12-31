@@ -1,0 +1,624 @@
+/* Sequence. A source on the left; on the right its diagram and, under it, the checks.
+   Stacked when the figure is narrow. Framed like Scene, with the same head and step strip. */
+
+.kern-seq {
+  container-type: inline-size;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+  --kern-seq-row: calc(var(--leading-label) + var(--space-5));
+}
+
+.kern-seq button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kern-seq p,
+.kern-seq :is(ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kern-seq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-seq-play {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.kern-seq-play svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-seq-play:hover {
+  color: var(--color-accent-ink);
+}
+
+.kern-seq-stage {
+  position: relative;
+}
+
+/* Before the first play the figure rests, dimmed, under a large play button. */
+.kern-seq-body {
+  display: grid;
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+}
+
+.kern-seq[data-idle] .kern-seq-body {
+  opacity: 0.45 !important;
+}
+
+.kern-seq-body[data-source] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.kern-seq .kern-seq-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-seq-start:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-seq-start svg {
+  box-sizing: content-box;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: var(--space-5);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+  stroke-linejoin: round;
+  transition:
+    scale var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-seq-start:hover svg {
+  scale: 1.06;
+  border-color: var(--color-line-strong);
+}
+
+/* ---- The bars over the source and the diagram ---- */
+
+.kern-seq .kern-seq-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  color: var(--color-text-secondary);
+}
+
+.kern-seq-status {
+  opacity: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-seq-status[data-shown] {
+  opacity: 1;
+}
+
+.kern-seq [data-tone='accent'] {
+  --kern-seq-tone: var(--color-accent-ink);
+}
+
+.kern-seq [data-tone='positive'] {
+  --kern-seq-tone: var(--color-status-positive);
+}
+
+.kern-seq [data-tone='caution'] {
+  --kern-seq-tone: var(--color-status-caution);
+}
+
+.kern-seq [data-tone='negative'] {
+  --kern-seq-tone: var(--color-status-negative);
+}
+
+.kern-seq [data-tone='info'] {
+  --kern-seq-tone: var(--color-status-info);
+}
+
+.kern-seq-status,
+.kern-seq-summary {
+  color: var(--kern-seq-tone, var(--color-text-secondary));
+}
+
+/* ---- Source ---- */
+
+.kern-seq-source {
+  border-right: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-seq-code {
+  display: grid;
+  align-content: start;
+  min-height: calc(var(--kern-lines, 1) * var(--leading-code));
+  padding: var(--space-2) var(--space-5) var(--space-5);
+  color: var(--color-text-primary);
+}
+
+.kern-seq-line {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.kern-seq-line[data-shown] {
+  opacity: 1;
+}
+
+.kern-seq-untyped {
+  opacity: 0;
+}
+
+/* A block caret, as in a terminal, at the end of what is written. */
+.kern-seq-caret {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--kern-at) * 1ch);
+  width: 1ch;
+  margin-block: var(--space-1);
+  background: var(--color-text-primary);
+}
+
+.kern-seq-line [data-tok='keyword'] {
+  color: var(--color-syntax-keyword);
+}
+
+.kern-seq-line [data-tok='string'] {
+  color: var(--color-syntax-string);
+}
+
+.kern-seq-line [data-tok='function'] {
+  color: var(--color-syntax-function);
+}
+
+.kern-seq-line [data-tok='constant'] {
+  color: var(--color-syntax-constant);
+}
+
+.kern-seq-line [data-tok='comment'] {
+  color: var(--color-syntax-comment);
+}
+
+/* What differs from the other variant. */
+.kern-seq-line [data-mark] {
+  background: var(--color-accent-soft);
+  color: var(--color-text-primary);
+}
+
+/* ---- Diagram ---- */
+
+.kern-seq-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kern-seq-diagram {
+  flex: 1;
+  padding-bottom: var(--space-5);
+}
+
+.kern-seq-actors {
+  display: grid;
+  grid-template-columns: repeat(var(--kern-actors), minmax(0, 1fr));
+  padding: var(--space-3) var(--space-5) 0;
+  justify-items: center;
+}
+
+.kern-seq-actors span {
+  max-width: 100%;
+  padding: var(--space-1) var(--space-4);
+  overflow: hidden;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-canvas);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.kern-seq-lanes {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-height: calc((var(--kern-msgs, 1) + 1) * var(--kern-seq-row) + var(--kern-notes, 0) * var(--leading-label));
+  margin-inline: var(--space-5);
+  padding-top: var(--space-3);
+}
+
+.kern-seq-life {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--kern-x) * 100%);
+  border-left: var(--stroke-hairline) dashed var(--color-line-strong);
+}
+
+/* A message: its label over a line that is drawn from the sender to the receiver. */
+.kern-seq-msg {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  height: var(--kern-seq-row);
+  margin-left: calc(var(--kern-a) * 100%);
+  width: calc((var(--kern-b) - var(--kern-a)) * 100%);
+  color: var(--kern-seq-tone, var(--color-text-secondary));
+}
+
+.kern-seq-msg-label {
+  max-width: 100%;
+  padding-inline: var(--space-2);
+  overflow: hidden;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  opacity: clamp(0, calc(var(--kern-p) * 3 - 1), 1);
+}
+
+.kern-seq-msg-line {
+  justify-self: stretch;
+  height: var(--stroke-rule);
+  background: currentColor;
+  transform-origin: left;
+  scale: var(--kern-p) 1;
+}
+
+.kern-seq-msg[data-reverse] .kern-seq-msg-line {
+  transform-origin: right;
+}
+
+/* The arrowhead lands with the line. */
+.kern-seq-msg-tip {
+  position: absolute;
+  inset: auto 0 calc((var(--stroke-rule) - var(--space-2)) / 2) auto;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  opacity: 0;
+}
+
+.kern-seq-msg[data-reverse] .kern-seq-msg-tip {
+  inset-inline: 0 auto;
+  rotate: 180deg;
+}
+
+.kern-seq-msg[data-landed] .kern-seq-msg-tip {
+  opacity: 1;
+}
+
+/* ---- Checks ---- */
+
+.kern-seq-checks {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: calc(var(--kern-checks, 1) * (var(--leading-label) + var(--space-2)) + var(--leading-label) + var(--space-4) * 2);
+  padding: var(--space-4) var(--space-5);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.kern-seq-checks ul {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kern-seq-checks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  color: var(--color-text-primary);
+  opacity: 0;
+  translate: 0 var(--space-1);
+  transition:
+    opacity var(--duration-settle) var(--ease-out),
+    translate var(--duration-settle) var(--ease-out);
+}
+
+.kern-seq-checks li[data-shown] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.kern-seq-checks li > span:nth-of-type(1) {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.kern-seq-checks svg {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: var(--stroke-rule);
+  color: var(--kern-seq-tone);
+}
+
+.kern-seq-checks li .kern-tag {
+  color: var(--kern-seq-tone);
+}
+
+.kern-seq-detail {
+  color: var(--color-text-muted);
+}
+
+.kern-seq-summary {
+  padding-top: var(--space-2);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+  opacity: 0;
+  transition: opacity var(--duration-settle) var(--ease-out);
+}
+
+.kern-seq-summary[data-shown] {
+  opacity: 1;
+}
+
+/* ---- Findings: what the magnifying glass leaves behind ---- */
+
+.kern-seq-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-status-negative);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  animation: kern-seq-in var(--duration-settle) var(--ease-out) backwards;
+}
+
+.kern-seq-bar .kern-seq-note {
+  margin-left: var(--space-3);
+}
+
+.kern-seq-note svg,
+.kern-seq-alert {
+  width: var(--space-3);
+  height: var(--space-3);
+  stroke-width: var(--stroke-rule);
+  color: var(--color-status-negative);
+}
+
+.kern-seq-alert {
+  margin-left: var(--space-2);
+  vertical-align: -0.1em;
+  animation: kern-seq-in var(--duration-settle) var(--ease-out) backwards;
+}
+
+@keyframes kern-seq-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}
+
+/* A message with a finding keeps room under its line for the note. */
+.kern-seq-msg[data-noted] {
+  height: calc(var(--kern-seq-row) + var(--leading-label));
+  padding-bottom: var(--leading-label);
+}
+
+.kern-seq-msg .kern-seq-note {
+  position: absolute;
+  inset: auto auto 0 50%;
+  translate: -50% 0;
+}
+
+.kern-seq-msg[data-noted] .kern-seq-msg-tip {
+  bottom: calc(var(--leading-label) + (var(--stroke-rule) - var(--space-2)) / 2);
+}
+
+/* Ringed: the label of a message, or the marked part of a line. */
+.kern-seq-msg-label {
+  border: var(--stroke-hairline) solid transparent;
+  border-radius: 50%;
+  transition: border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-seq-msg[data-flag] .kern-seq-msg-label {
+  border-color: var(--color-status-negative);
+  color: var(--color-text-primary);
+}
+
+.kern-seq-line[data-flag] [data-mark] {
+  border-radius: var(--radius-s);
+  background: var(--color-status-negative-soft);
+  box-shadow: 0 0 0 var(--stroke-hairline) var(--color-status-negative);
+}
+
+/* The glass is Lucide's search icon, large, with a disc in its ring that shows what it is
+   over, enlarged. Its ring is centred on the point it is sent to. */
+.kern-seq-lens {
+  --kern-seq-lens: var(--space-9);
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--kern-seq-lens);
+  height: var(--kern-seq-lens);
+  margin: calc(var(--kern-seq-lens) * -11 / 24) 0 0 calc(var(--kern-seq-lens) * -11 / 24);
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+.kern-seq-lens svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: calc(var(--stroke-rule) / 2);
+}
+
+.kern-seq-lens-glass {
+  position: absolute;
+  inset: calc(100% * 3 / 24) auto auto calc(100% * 3 / 24);
+  display: grid;
+  place-items: center;
+  width: calc(100% * 16 / 24);
+  height: calc(100% * 16 / 24);
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 88%, transparent);
+  backdrop-filter: blur(var(--space-1));
+  font-family: var(--font-mono);
+  font-size: var(--text-lead);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ---- Variants ---- */
+
+.kern-seq-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* One variant needs no tabs; its button stays for the keyboard and the checks. */
+.kern-seq-steps[data-single] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.kern-seq-steps li {
+  position: relative;
+}
+
+.kern-seq-steps li + li {
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-seq-steps li::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--stroke-hairline));
+  left: 0;
+  width: calc(var(--kern-progress, 0) * 100%);
+  height: var(--stroke-rule);
+  background: var(--color-accent-ink);
+}
+
+.kern-seq-steps button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: calc(var(--space-4) + var(--stroke-rule)) var(--space-5);
+  text-align: left;
+}
+
+.kern-seq-step-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--leading-label);
+  height: var(--leading-label);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1;
+}
+
+.kern-seq-steps button:hover .kern-tag,
+.kern-seq-steps [aria-current] .kern-tag {
+  color: var(--color-text-primary);
+}
+
+.kern-seq-steps [data-done] .kern-seq-step-no {
+  background: color-mix(in oklab, var(--color-accent-ink) 22%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.kern-seq-steps [aria-current] .kern-seq-step-no {
+  background: var(--color-accent-ink);
+  color: var(--color-surface-canvas);
+}
+
+/* ---- Narrow figure: the source on top, the diagram and checks under it ---- */
+
+@container (max-width: 44rem) {
+  .kern-seq-body[data-source] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kern-seq-body {
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+  }
+
+  .kern-seq-source {
+    border-right: 0;
+    border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+  }
+
+  .kern-seq-code {
+    min-height: calc(var(--kern-lines, 1) * var(--leading-label));
+  }
+
+  .kern-seq-head,
+  .kern-seq .kern-seq-bar,
+  .kern-seq-code,
+  .kern-seq-checks {
+    padding-inline: var(--space-4);
+  }
+
+  .kern-seq-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .kern-seq-caret {
+    display: none;
+  }
+
+  .kern-seq-checks li > span:nth-of-type(1) {
+    white-space: normal;
+  }
+
+  .kern-seq-steps button {
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-seq *,
+  .kern-seq *::before {
+    transition: none;
+    animation: none;
+  }
+}

@@ -1,0 +1,19 @@
+---
+type Tone = 'positive' | 'caution' | 'negative' | 'info';
+interface Props {
+  date: string;
+  title: string;
+  state: string;
+  tone?: Tone;
+}
+const { date, title, state, tone } = Astro.props;
+---
+
+<li class="kern-status-entry" data-tone={tone}>
+  <span class="kern-label kern-status-date">{date}</span>
+  <h3>
+    <span>{title}</span>
+    <span class="kern-tag kern-status-badge">{state}</span>
+  </h3>
+  <div class="kern-status-body"><slot /></div>
+</li>

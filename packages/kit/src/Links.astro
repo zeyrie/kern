@@ -1,0 +1,49 @@
+---
+// Links: a short list of places to go, each a name and a line about it. Pointing at one (or
+// tabbing to it) brings it forward: the others step back, its mark slides in before the name,
+// an arrow shows that it leaves the page, and its `meta` (a length, a date, a source) appears
+// at the end of the row. On touch screens, where nothing can be pointed at, the meta is always
+// shown. No JavaScript.
+import { ArrowUpRight, BookOpen, FileText, GitBranch, Globe, Play } from 'lucide-react';
+
+interface Props {
+  /** A small heading over the list: "Media". */
+  label?: string;
+  items: {
+    href: string;
+    name: string;
+    /** A few words about it, beside the name. */
+    note?: string;
+    /** Shown when the row is pointed at: "Rotcast, 47 min". */
+    meta?: string;
+    /** Chooses the mark: a site (default), a repository, documentation, a paper, or something to play. */
+    kind?: 'site' | 'repo' | 'docs' | 'paper' | 'video';
+  }[];
+}
+const { label, items } = Astro.props;
+const marks = { site: Globe, repo: GitBranch, docs: BookOpen, paper: FileText, video: Play };
+---
+
+<div class="kern-links">
+  {label && <p class="kern-tag">{label}</p>}
+  <ul>
+    {
+      items.map((item) => {
+        const Mark = marks[item.kind ?? 'site'];
+        return (
+          <li>
+            <a href={item.href}>
+              <Mark aria-hidden="true" />
+              <span>{item.name}</span>
+              <ArrowUpRight aria-hidden="true" />
+            </a>
+            <span class="kern-links-note">
+              {item.note}
+              {item.meta && <span class="kern-links-meta">{item.meta}</span>}
+            </span>
+          </li>
+        );
+      })
+    }
+  </ul>
+</div>

@@ -1,0 +1,68 @@
+---
+// The page shell: kit styles and the grid. The page itself imports its theme: the tokens
+// (@kern/tokens/<theme>.css) and the typefaces (@kern/kit/fonts/<theme>.css).
+import './styles/kit.css';
+import Bar from './Bar.astro';
+import type { Language } from './languages.ts';
+
+interface Props {
+  title: string;
+  description?: string;
+  lang?: string;
+  footer?: string;
+  /** Every language the page is in, from `version()` in languages.ts. */
+  languages?: Language[];
+  /** Words for the bar's controls in the page's language: { language, mode, sound }. */
+  labels?: { language?: string; mode?: string; sound?: string };
+}
+const { title, description, lang = 'en', footer, languages = [], labels } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {languages.length > 1 && languages.map((l) => <link rel="alternate" hreflang={l.code} href={l.href} />)}
+    <!-- Before the first paint, so a reader who chose light or dark never sees the other. -->
+    <script is:inline>
+      try {
+        const mode = localStorage.getItem('kern-mode');
+        if (mode) document.documentElement.dataset.mode = mode;
+      } catch {}
+      // Static figures draw themselves in the first time they scroll into view (see "Enter" in
+      // kit.css). Set before the first paint so nothing flashes; without this script, with
+      // reduced motion and in `kern check`'s stills, they are simply drawn.
+      if (!window.kernStill && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.dataset.kernMotion = '';
+        addEventListener('DOMContentLoaded', () => {
+          const seen = new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.setAttribute('data-kern-seen', '');
+                seen.unobserve(entry.target);
+              }
+            },
+            { rootMargin: '0px 0px -12% 0px', threshold: 0.2 },
+          );
+          document.querySelectorAll('[data-kern-enter]').forEach((el) => seen.observe(el));
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <Bar languages={languages} labels={labels} />
+    <div class="kern-page">
+      <slot name="header" />
+      <slot name="rail" />
+      <main class="kern-article">
+        <slot />
+      </main>
+      {footer && <footer class="kern-footer kern-label">{footer}</footer>}
+    </div>
+  </body>
+</html>

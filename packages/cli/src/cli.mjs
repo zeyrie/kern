@@ -1,0 +1,226 @@
+#!/usr/bin/env node
+// Argument parsing and printing only. The work is in index.mjs.
+import { parseArgs } from 'node:util';
+import path from 'node:path';
+import * as kern from './index.mjs';
+import { readError } from './error-page.mjs';
+
+const HELP = `kern — a designed, interactive web page from your content
+
+  A project is one page in a folder of its own. Commands work on the project they are run in,
+  or on the folder given as [dir].
+
+  kern init [dir] [--format <f>] [--title "…"]     start a project in this folder (or dir, made if missing): the
+                                                   starter page, and the skill and instructions agents read.
+                                                   In a folder that already is one: refresh those to this Kern's
+  kern check [dir] [--no-browser] [--no-shots]     lint, build, look at the page in a browser, weigh it
+                                                   (--draft allows leftover starter text)
+  kern shot [dir] [--at <selector>] [steps]        one screenshot of one thing in one state, for what check does
+                                                   not photograph: a hover, a click, a figure mid-play. Steps run
+                                                   in the order given: --play, --click <sel>, --hover <sel>,
+                                                   --press <key>, --type "<sel>=text", --wait <ms>. Also --phone,
+                                                   --dark, --full (whole page), --still, --reduced, --lang <code>,
+                                                   --out <file>, --no-build (use beside kern serve)
+  kern build [dir]                                 build the page to dist/: a static folder for any host
+  kern serve [dir] [--port <n>] [--no-watch]       build, then serve dist/ as a host would, until Ctrl-C; a saved
+                                                   change rebuilds the page and reloads the browser
+  kern dev [dir] [--background | --stop]           live preview; in a terminal it runs until Ctrl-C. Scripts and
+                                                   agents: --background starts it and prints the address
+  kern catalog [block]                             the blocks, or one block's props and example
+  kern custom [dir]                                the components this page has added that the kit lacks
+  kern doctor [dir]                                what Kern can do on this machine and in this folder, and what
+                                                   unblocks the rest
+  kern setup                                       download Kern's own browser, for a machine without Chrome,
+                                                   Chromium, Edge or Brave
+  kern migrate [dir]                               turn a page made in Kern's workshop into a project, in place
+  kern --version
+
+  --json   on any command: print the result as JSON
+  Exit codes: 0 ok, 1 the check found errors or the command failed, 2 wrong usage.
+
+  Writing a page: kern init → edit src/content.mdx → kern check → look at the screenshots it lists
+  (.kern/shots) → fix → check again.`;
+
+const { values: flags, positionals, tokens } = parseArgs({
+  allowPositionals: true,
+  strict: false,
+  tokens: true,
+  options: {
+    json: { type: 'boolean' },
+    help: { type: 'boolean', short: 'h' },
+    format: { type: 'string' },
+    title: { type: 'string' },
+    kit: { type: 'boolean' },
+    'no-browser': { type: 'boolean' },
+    'no-shots': { type: 'boolean' },
+    'no-watch': { type: 'boolean' },
+    draft: { type: 'boolean' },
+    background: { type: 'boolean' },
+    stop: { type: 'boolean' },
+    port: { type: 'string' },
+    version: { type: 'boolean', short: 'v' },
+    at: { type: 'string' },
+    click: { type: 'string', multiple: true },
+    hover: { type: 'string', multiple: true },
+    type: { type: 'string', multiple: true },
+    press: { type: 'string', multiple: true },
+    wait: { type: 'string', multiple: true },
+    play: { type: 'boolean', multiple: true },
+    phone: { type: 'boolean' },
+    dark: { type: 'boolean' },
+    full: { type: 'boolean' },
+    still: { type: 'boolean' },
+    reduced: { type: 'boolean' },
+    'no-build': { type: 'boolean' },
+    lang: { type: 'string' },
+    out: { type: 'string' },
+  },
+});
+const [command, arg] = positionals;
+const print = (text) => process.stdout.write(text + '\n');
+// In a terminal, web addresses are links (OSC 8) and underlined, so they can be clicked or tapped.
+// Piped output and --json stay plain text.
+const linked = (text) => (process.stdout.isTTY ? text.replace(/(?:https?|file):\/\/[^\s"]+/g, (url) => `\x1b]8;;${url}\x1b\\\x1b[4m${url}\x1b[24m\x1b]8;;\x1b\\`) : text);
+const out = (data, human) => print(flags.json ? JSON.stringify(data, null, 2) : linked(human(data)));
+
+function showIssues(r) {
+  const lines = [];
+  for (const i of [...r.issues].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1))) {
+    const at = i.file ? ` ${i.file}:${i.line}` : '';
+    lines.push(`${i.severity === 'error' ? 'error' : 'warn '}  ${i.rule}${at}`);
+    lines.push(`       ${i.message.split('\n').join('\n       ')}`);
+    if (i.where) lines.push(`       at: ${i.where}`);
+    if (i.seen && i.seen.length < 5) lines.push(`       in: ${i.seen.join(', ')}`);
+    if (i.fix) lines.push(`       fix: ${i.fix}`);
+  }
+  if (lines.length) lines.push('');
+  lines.push(`${r.page}: ${r.ok ? 'passed' : 'failed'} — ${r.errors} error(s), ${r.warnings} warning(s), exit ${r.ok ? 0 : 1}. Ran: ${r.ran.join(', ')}.`);
+  if (r.ok && !r.looked && r.ran.includes('build')) lines.push('NOT A FULL CHECK: the page was not looked at in a browser.');
+  if (r.sizes) {
+    const kb = (n) => (n == null ? 'n/a' : `${Math.round(n / 1000)} KB`);
+    const of = (k) => `${kb(r.sizes[k])} of ${kb(r.budget[k])}`;
+    lines.push(`Size against budget (as sent): JS ${of('js')}, CSS ${of('css')}, HTML ${of('html')}; before scrolling ${r.sizes.firstView == null ? 'n/a' : of('firstView')}; whole page ${r.sizes.page == null ? 'n/a' : of('page')}.`);
+  }
+  if (r.custom?.length) {
+    lines.push(`Beyond the kit (${r.custom.length}): ${r.custom.map((c) => c.name).join(', ')} — this page's own components; say what they are in your report (kern custom).`);
+  }
+  if (r.shots.length) {
+    const dir = r.shots[0].slice(0, r.shots[0].lastIndexOf('/'));
+    lines.push(`Screenshots (${r.shots.length}) in ${dir}/ — look at them before calling the page done:`);
+    lines.push(`  ${r.shots.map((s) => s.slice(dir.length + 1)).join('  ')}`);
+  }
+  return lines.join('\n');
+}
+
+function showCustom(list) {
+  if (!list.length) return 'This page uses only the kit\'s blocks.';
+  const lines = [`Components this page has added, not in the kit: ${list.length}.`, ''];
+  for (const c of list) {
+    const facts = [
+      c.kind,
+      `${c.lines} lines`,
+      c.uses ? `used ${c.uses}×` : 'not used',
+      ...(c.animated ? [c.reducedMotion ? 'animated, handles reduced motion' : 'animated, NO reduced-motion state'] : []),
+      ...(c.literals ? [`${c.literals} value(s) outside the tokens`] : ['tokens only']),
+    ];
+    lines.push(`  ${c.name}  ${c.file}`);
+    lines.push(`      ${facts.join(' · ')}`);
+    lines.push(`      ${c.about || '(no opening comment saying what it is for)'}`);
+  }
+  return lines.join('\n');
+}
+
+function showDoctor(r) {
+  const mark = { ready: 'ready  ', blocked: 'BLOCKED', note: 'note   ' };
+  const lines = [`Kern ${r.version}`, ''];
+  for (const c of r.checks) {
+    lines.push(`  ${mark[c.state]}  ${c.name}: ${c.detail}`);
+    if (c.fix) lines.push(`           → ${c.fix}`);
+  }
+  const blocked = r.checks.filter((c) => c.state === 'blocked').length;
+  lines.push('', blocked ? `${blocked} thing(s) blocked; the rest works. Each line above says what unblocks it.` : 'Everything Kern can do works here.');
+  return lines.join('\n');
+}
+
+function showBlock(b) {
+  const props = Object.entries(b.props ?? {});
+  return [
+    `${b.name}`,
+    `  ${b.import.split('\n').join('\n  ')}`,
+    '',
+    `  Use: ${b.use}`,
+    ...(b.avoid ? [`  Avoid: ${b.avoid}`] : []),
+    ...(props.length ? ['', '  Props:', ...props.map(([k, v]) => `    ${k}: ${v}`)] : []),
+    '',
+    '  Example:',
+    `    ${b.example.split('\n').join('\n    ')}`,
+  ].join('\n');
+}
+
+try {
+  if (flags.version) {
+    print(kern.version);
+  } else if (flags.help || !command || command === 'help') {
+    print(HELP);
+  } else if (command === 'init') {
+    out(kern.init(arg, { format: flags.format, title: flags.title }), (r) =>
+      r.created
+        ? [`Started a Kern project in ${r.dir} (${r.theme} theme, ${r.format} format).`, `Wrote: ${r.wrote.join(', ')}`, `Edit: ${r.edit.join(', ')}`, `Then: ${r.next.join('  ·  ')}`, 'Open the folder in your agent (OpenCode, Claude Code, Codex, Cursor): it finds the skill there.'].join('\n')
+        : `${r.dir} is already a Kern project. ${r.wrote.length ? `Brought up to date: ${r.wrote.join(', ')}.` : 'Its skill and instructions are this Kern\'s already.'}`,
+    );
+  } else if (command === 'migrate') {
+    out(kern.migrate(arg), (r) => [`${r.dir} is a Kern project now.`, `Removed: ${r.removed.join(', ') || 'nothing'}`, `Wrote: ${r.wrote.join(', ')}`, ...r.notes.map((n) => `Note: ${n}`), `Then: ${r.next.join('  ·  ')}`].join('\n'));
+  } else if (command === 'doctor') {
+    const result = await kern.doctor(arg);
+    out(result, showDoctor);
+    process.exitCode = result.ok ? 0 : 1;
+  } else if (command === 'check') {
+    const result = await kern.check(arg, { kit: !!flags.kit, browser: !flags['no-browser'], shots: !flags['no-shots'], draft: !!flags.draft });
+    out(result, showIssues);
+    process.exitCode = result.ok ? 0 : 1;
+  } else if (command === 'shot') {
+    // The steps, in the order they were written.
+    const steps = tokens.filter((t) => t.kind === 'option' && ['click', 'hover', 'type', 'press', 'wait', 'play'].includes(t.name)).map((t) => ({ do: t.name, value: t.value }));
+    const result = await kern.shot(arg, { build: !flags['no-build'], at: flags.at, steps, phone: !!flags.phone, dark: !!flags.dark, full: !!flags.full, still: !!flags.still, reduced: !!flags.reduced, lang: flags.lang, out: flags.out });
+    out(result, (r) => [`Saved ${r.file} (${r.width} × ${r.height}${steps.length ? `, after ${steps.map((s) => s.do).join(', ')}` : ''}). Look at it.`, ...r.errors.map((e) => `Script error on the page: ${e}`)].join('\n'));
+  } else if (command === 'build') {
+    out(await kern.build(arg), (r) => {
+      const kb = (n) => `${Math.round(n / 1000)} KB`;
+      const line = (what, t) => (t.files && t.after < t.before ? `\n${what}: ${kb(t.before)} → ${kb(t.after)} in ${t.files} file(s), nothing lost` : '');
+      return `Built ${r.dist}${line('Fonts cut to the page\'s characters', r.saved.fonts)}${line('PNGs repacked', r.saved.images)}`;
+    });
+  } else if (command === 'serve') {
+    const time = () => new Date().toLocaleTimeString('en-GB');
+    const onRebuild = (b) => {
+      if (flags.json) return;
+      const what = b.files.length > 2 ? `${b.files.length} files` : b.files.join(', ');
+      if (b.ok) print(`${time()}  ${what} changed: rebuilt in ${(b.ms / 1000).toFixed(1)} s, reloaded`);
+      else print(`${time()}  ${what} changed: the build failed; the browser shows the error\n${readError(b.error).message.replace(/^/gm, '          ')}`);
+    };
+    const { close, ...r } = await kern.serve(arg, { port: flags.port ? Number(flags.port) : undefined, watch: !flags['no-watch'], onRebuild });
+    out(r, () => `Serving ${r.dist} at ${r.url}\n${r.error ? 'The page does not build yet; the address shows the error.\n' : ''}${r.watching ? 'Watching the page: a saved change rebuilds it and reloads the browser.' : 'This is the built page, as a host would serve it.'} Ctrl-C to stop.`);
+  } else if (command === 'dev') {
+    const background = !!flags.background || !!flags.json || !process.stdout.isTTY;
+    if (flags.stop) out(await kern.dev(arg, { stop: true }), (r) => `The preview of ${r.page} is ${r.stopped ? "stopped" : "still running: " + r.detail}.`);
+    else if (background) out(await kern.dev(arg, { background: true }), (r) => `Preview of ${r.page}: ${r.url}\nIt runs in the background. Stop it with: ${r.stop}`);
+    else process.exitCode = (await kern.dev(arg)).code;
+  } else if (command === 'catalog') {
+    out(kern.catalog(arg), (data) =>
+      arg
+        ? showBlock(data)
+        : [data.note, '', ...data.blocks.map((b) => `  ${b.name.padEnd(10)} ${b.use.split('. ')[0].replace(/\.$/, '')}.`), '', `Tones: ${data.tones}`, '', 'Details: kern catalog <block>'].join('\n'),
+    );
+  } else if (command === 'custom') {
+    out(kern.custom(arg), showCustom);
+  } else if (command === 'setup') {
+    out(await kern.setup(), (r) => `Kern's own browser is in ${r.browsers}.`);
+  } else {
+    print(`Unknown command "${command}".\n\n${HELP}`);
+    process.exitCode = 2;
+  }
+} catch (error) {
+  if (!(error instanceof kern.KernError)) throw error;
+  if (flags.json) print(JSON.stringify({ ok: false, error: error.message, fix: error.fix }, null, 2));
+  else process.stderr.write(`${error.message}${error.fix ? `\n${error.fix}` : ''}\n`);
+  process.exitCode = 1;
+}

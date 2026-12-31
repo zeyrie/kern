@@ -1,0 +1,15 @@
+---
+// `note` is quiet (two hairlines). The other tones get a tint and a coloured edge.
+type Tone = 'note' | 'info' | 'positive' | 'caution' | 'negative';
+interface Props {
+  tone?: Tone;
+  label?: string;
+}
+const { tone = 'note', label } = Astro.props;
+const names: Record<Tone, string> = { note: 'Note', info: 'Info', positive: 'Good', caution: 'Caution', negative: 'Warning' };
+---
+
+<aside class="kern-callout" data-tone={tone}>
+  <p class="kern-tag">{label ?? names[tone]}</p>
+  <div><slot /></div>
+</aside>

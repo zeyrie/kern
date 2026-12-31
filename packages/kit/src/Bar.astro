@@ -1,0 +1,105 @@
+---
+// The bar that stays at the top of every page: the language menu (when the page has more than
+// one), light or dark, and sound (when the page has a figure that makes any).
+import { ChevronDown, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import type { Language } from './languages.ts';
+
+interface Props {
+  languages?: Language[];
+  /** The words read out for its controls, for a page in another language. */
+  labels?: { language?: string; mode?: string; sound?: string };
+}
+const { languages = [], labels = {} } = Astro.props;
+// Also shown when the pointer rests on a control: an icon alone does not say what the sound is.
+const words = { language: 'Language', mode: 'Dark mode', sound: 'Sound for the animated figures', ...labels };
+const current = languages.find((l) => l.current);
+---
+
+<div class="kern-topbar" data-kern-topbar>
+  <div class="kern-topbar-inner">
+    {
+      languages.length > 1 && current && (
+        <details class="kern-topbar-menu">
+          <summary class="kern-tag" aria-label={`${words.language}: ${current.name}`}>
+            {current.code}
+            <ChevronDown aria-hidden="true" />
+          </summary>
+          <ul>
+            {languages.map((l) => (
+              <li>
+                <a href={l.href} lang={l.code} hreflang={l.code} aria-current={l.current ? 'page' : undefined}>
+                  <span>{l.name}</span>
+                  <span class="kern-tag">{l.code}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )
+    }
+    <button type="button" class="kern-topbar-button" data-kern-mode aria-label={words.mode} title={words.mode} aria-pressed="false">
+      <Sun className="kern-topbar-light" aria-hidden="true" />
+      <Moon className="kern-topbar-dark" aria-hidden="true" />
+    </button>
+    <button type="button" class="kern-topbar-button kern-topbar-sound" data-kern-sound-toggle aria-label={words.sound} title={words.sound} aria-pressed="false">
+      <VolumeX className="kern-topbar-off" aria-hidden="true" />
+      <Volume2 className="kern-topbar-on" aria-hidden="true" />
+    </button>
+  </div>
+</div>
+
+<script>
+  import { setSound, soundOn, unlock } from './sound.ts';
+
+  const root = document.documentElement;
+  const bar = document.querySelector<HTMLElement>('[data-kern-topbar]')!;
+
+  // Light or dark: follows the system until the reader chooses; the choice is remembered.
+  const mode = bar.querySelector<HTMLButtonElement>('[data-kern-mode]')!;
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const dark = () => (root.dataset.mode ? root.dataset.mode === 'dark' : system.matches);
+  const showMode = () => mode.setAttribute('aria-pressed', String(dark()));
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const change = () => {
+    root.dataset.mode = dark() ? 'light' : 'dark';
+    try {
+      localStorage.setItem('kern-mode', root.dataset.mode);
+    } catch {
+      // The choice then lasts for this page view.
+    }
+    showMode();
+  };
+  mode.addEventListener('click', () => {
+    // The new scheme drops in at the button and spreads until it covers the window. Browsers
+    // without view transitions, and readers who asked for less motion, get a plain switch.
+    if (!document.startViewTransition || still.matches) return change();
+    const box = mode.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(change).ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' },
+      );
+    });
+  });
+  system.addEventListener('change', showMode);
+  showMode();
+
+  // Sound: off until asked for. A remembered "on" starts with the reader's first click or key.
+  const sound = bar.querySelector<HTMLButtonElement>('[data-kern-sound-toggle]')!;
+  const showSound = () => sound.setAttribute('aria-pressed', String(soundOn()));
+  sound.addEventListener('click', () => setSound(!soundOn()));
+  window.addEventListener('kern:sound', showSound);
+  for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, unlock, { once: true });
+  showSound();
+
+  // The language menu closes when the reader clicks away or presses Escape.
+  const menu = bar.querySelector<HTMLDetailsElement>('.kern-topbar-menu');
+  if (menu) {
+    document.addEventListener('click', (event) => !menu.contains(event.target as Node) && menu.removeAttribute('open'));
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && menu.removeAttribute('open'));
+  }
+
+</script>

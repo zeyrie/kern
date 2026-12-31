@@ -1,0 +1,672 @@
+/* Scene. Lays out as a row; when the figure itself is narrow, as a column. */
+
+.kern-scene {
+  container-type: inline-size;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+}
+
+.kern-scene button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kern-scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-scene-play {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.kern-scene-play svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-scene-play:hover {
+  color: var(--color-accent-ink);
+}
+
+.kern-scene-stage {
+  position: relative;
+  padding: var(--space-7) calc(var(--space-6) + var(--space-2)) var(--space-6);
+}
+
+.kern-scene-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Before the first play the figure rests, dimmed, under a large play button. */
+.kern-scene[data-idle] :is(.kern-scene-row, .kern-scene-log) {
+  opacity: 0.45;
+}
+
+.kern-scene .kern-scene-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-scene-start:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-scene-start svg {
+  box-sizing: content-box;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: var(--space-5);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+  stroke-linejoin: round;
+  transition:
+    scale var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-scene-start:hover svg {
+  scale: 1.06;
+  border-color: var(--color-line-strong);
+}
+
+/* Whatever is new in a panel arrives: a short rise out of nothing. */
+@keyframes kern-scene-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}
+
+/* ---- Panel ---- */
+
+.kern-scene-panel {
+  flex: 0 1 13.5rem;
+  min-width: 0;
+  min-height: 8.25rem;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-canvas);
+  transition: border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-scene-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) + var(--space-1) / 2) var(--space-3);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-strong);
+  transition: border-color var(--duration-settle) var(--ease-out);
+}
+
+/* The panel that is sending, and the one something has just reached. */
+.kern-scene-panel[data-lit],
+.kern-scene-panel[data-lit] .kern-scene-panel-head {
+  border-color: var(--color-accent-ink);
+}
+
+.kern-scene-status,
+.kern-scene-panel-body > span:not(.kern-scene-meter),
+.kern-scene-link-label {
+  animation: kern-scene-in var(--duration-settle) var(--ease-out) both;
+}
+
+.kern-scene-panel-head .kern-tag {
+  white-space: nowrap;
+}
+
+.kern-scene-panel-head .kern-tag:first-child {
+  color: var(--color-text-secondary);
+}
+
+.kern-scene-status[data-tone='accent'] {
+  color: var(--color-accent-ink);
+}
+
+.kern-scene-status[data-tone='positive'] {
+  color: var(--color-status-positive);
+}
+
+.kern-scene-status[data-tone='caution'] {
+  color: var(--color-status-caution);
+}
+
+.kern-scene-status[data-tone='negative'] {
+  color: var(--color-status-negative);
+}
+
+.kern-scene-status[data-tone='info'] {
+  color: var(--color-status-info);
+}
+
+.kern-scene-panel-body {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  box-sizing: content-box;
+  min-height: calc(var(--kern-rows, 1) * (var(--leading-label) + var(--space-1)) - var(--space-1));
+  padding: var(--space-3);
+  font-family: var(--font-mono);
+  /* Content, one step above the labels around it, as in Trace. */
+  font-size: var(--text-code);
+  line-height: var(--leading-label);
+  white-space: pre;
+}
+
+.kern-scene-panel-body [data-dim] {
+  color: var(--color-text-muted);
+}
+
+/* ---- A panel that holds code ---- */
+
+.kern-scene-panel[data-wide] {
+  flex: 1 1 26rem;
+}
+
+.kern-scene-panel-body {
+  counter-reset: kern-scene-line;
+}
+
+/* Suspended or stopped: the panel steps back. Its text loses its colour, not its legibility. */
+.kern-scene-panel-body :is(span, i) {
+  transition:
+    color var(--duration-scene) var(--ease-out),
+    background-color var(--duration-scene) var(--ease-out);
+}
+
+.kern-scene-panel[data-quiet] .kern-scene-panel-body :is(span, [data-tok]) {
+  color: var(--color-text-muted);
+}
+
+/* The line it is held on stays a step darker: the band behind it needs the contrast. */
+.kern-scene-panel[data-quiet] .kern-scene-panel-body span[data-focus] :is(span, [data-tok]),
+.kern-scene-panel[data-quiet] .kern-scene-panel-body span[data-focus] {
+  color: var(--color-text-secondary);
+}
+
+.kern-scene-panel-body > span[data-code],
+.kern-scene-panel-body > span[data-focus] {
+  position: relative;
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-left: var(--stroke-rule) solid transparent;
+  transition:
+    background-color var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+/* Room for the line number, which stands outside the text so wrapped code stays aligned. */
+.kern-scene-panel-body > span[data-code] {
+  padding-left: calc(var(--space-3) + var(--space-5));
+}
+
+.kern-scene-panel-body > span[data-code]::before {
+  counter-increment: kern-scene-line;
+  content: counter(kern-scene-line);
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+}
+
+/* The line at work, or the one it stopped on. */
+.kern-scene-panel-body > span[data-focus] {
+  border-left-color: var(--color-text-primary);
+  background: color-mix(in oklab, var(--color-text-primary) 9%, var(--color-surface-canvas));
+}
+
+.kern-scene-held {
+  position: absolute;
+  inset: 0 var(--space-3) 0 auto;
+  width: var(--space-3);
+  height: 100%;
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-scene-panel-body [data-tok='keyword'] {
+  color: var(--color-syntax-keyword);
+}
+
+.kern-scene-panel-body [data-tok='string'] {
+  color: var(--color-syntax-string);
+}
+
+.kern-scene-panel-body [data-tok='function'] {
+  color: var(--color-syntax-function);
+}
+
+.kern-scene-panel-body [data-tok='constant'] {
+  color: var(--color-syntax-constant);
+}
+
+.kern-scene-panel-body [data-tok='comment'] {
+  color: var(--color-syntax-comment);
+}
+
+.kern-scene-meter-note {
+  margin-left: auto;
+  animation: kern-scene-in var(--duration-settle) var(--ease-out) both;
+}
+
+.kern-scene-meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+
+.kern-scene-meter > span {
+  display: flex;
+  gap: calc(var(--space-1) - var(--stroke-hairline));
+}
+
+.kern-scene-meter i {
+  width: calc(var(--space-2) - var(--stroke-hairline));
+  height: calc(var(--space-2) - var(--stroke-hairline));
+  background: var(--color-line-rule);
+  transition: background-color var(--duration-scene) var(--ease-out);
+}
+
+.kern-scene-meter i[data-on] {
+  background: var(--color-text-secondary);
+}
+
+/* ---- Link ---- */
+
+.kern-scene-link {
+  --kern-link: var(--color-line-strong);
+  position: relative;
+  flex: 1 1 4rem;
+  /* With few panels the row stays compact instead of stretching the links. */
+  max-width: 12rem;
+  height: var(--stroke-hairline);
+  background: var(--kern-link);
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+.kern-scene-link[data-active] {
+  --kern-link: var(--color-accent-line);
+}
+
+.kern-scene-link::before,
+.kern-scene-link::after {
+  content: '';
+  position: absolute;
+  top: calc(-1 * (var(--space-1) - var(--stroke-hairline)));
+  width: calc(var(--space-2) - var(--stroke-hairline));
+  height: calc(var(--space-2) - var(--stroke-hairline));
+  border-radius: 50%;
+  background: var(--kern-link);
+  /* Over the line and the trail, so neither shows through a dot. */
+  z-index: 1;
+}
+
+/* Each dot is centred on the panel's edge, which lies just outside the link. */
+.kern-scene-link::before {
+  left: calc(-1 * var(--space-1));
+}
+
+.kern-scene-link::after {
+  right: calc(-1 * var(--space-1));
+}
+
+/* While a packet travels, the dot it left takes the trail's colour; the other does when it lands. */
+.kern-scene-link:is([data-from='start'], [data-landed])::before,
+.kern-scene-link:is([data-from='end'], [data-landed])::after {
+  background: var(--color-accent-line);
+}
+
+.kern-scene-link-label {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-4);
+  translate: -50% 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.kern-scene-packet {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-accent-ink);
+  color: var(--color-surface-canvas);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+  /* Played: placed along the link by the timeline. It stays between the two panels: its near
+     edge starts at one end of the link and its far edge stops at the other. */
+  left: calc(var(--kern-at, 0.5) * 100%);
+  translate: calc(var(--kern-at, 0.5) * -100%) -50%;
+}
+
+/* The stretch of link the packet has covered. */
+.kern-scene-trail {
+  position: absolute;
+  top: 0;
+  left: calc(var(--kern-a) * 100%);
+  width: calc((var(--kern-b) - var(--kern-a)) * 100%);
+  height: 100%;
+  /* The same colour as the dots and as a link already travelled: one line, not two. */
+  background: var(--color-accent-line);
+}
+
+/* As a still: the packet settles in the middle of the link, coming from the panel that sends it. */
+.kern-scene-packet[data-rest] {
+  left: 50%;
+  animation: kern-packet-row var(--duration-scene) var(--ease-out) both;
+}
+
+.kern-scene-packet[data-reverse] {
+  --kern-packet-from: 100%;
+}
+
+@keyframes kern-packet-row {
+  from {
+    left: var(--kern-packet-from, 0%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    left: 50%;
+  }
+}
+
+@keyframes kern-packet-column {
+  from {
+    top: var(--kern-packet-from, 0%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    top: 50%;
+  }
+}
+
+/* The log: one line a step. The line being played is in ink; those before it step back. */
+.kern-scene-log {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+  line-height: var(--leading-label);
+}
+
+.kern-scene-log li {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  transition: color var(--duration-settle) var(--ease-out);
+}
+
+.kern-scene-log li[data-state='done'] {
+  color: var(--color-text-secondary);
+}
+
+.kern-scene-log li[data-state='waiting'] {
+  visibility: hidden;
+}
+
+.kern-scene-log-no {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.kern-scene-untyped {
+  opacity: 0;
+}
+
+.kern-scene-caret {
+  display: inline-block;
+  width: var(--stroke-rule);
+  height: 1.1em;
+  margin-right: calc(-1 * var(--stroke-rule));
+  background: var(--color-text-primary);
+  vertical-align: text-bottom;
+}
+
+/* A link something has travelled stays marked. */
+.kern-scene-link[data-walked] {
+  --kern-link: var(--color-accent-line);
+}
+
+/* ---- Step strip ---- */
+
+.kern-scene-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-scene-steps li + li {
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* While playing, a line along the top of the current step shows how far through it is. */
+.kern-scene-steps li {
+  position: relative;
+}
+
+.kern-scene-steps li::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--stroke-hairline));
+  left: 0;
+  width: calc(var(--kern-progress, 0) * 100%);
+  height: var(--stroke-rule);
+  background: var(--color-accent-ink);
+}
+
+.kern-scene-current {
+  display: none;
+}
+
+.kern-scene-steps button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: calc(var(--space-4) + var(--stroke-rule)) var(--space-5);
+  text-align: left;
+}
+
+.kern-scene-step-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--leading-label);
+  height: var(--leading-label);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1;
+}
+
+.kern-scene-steps button:hover .kern-tag,
+.kern-scene-steps [aria-current] .kern-tag {
+  color: var(--color-text-primary);
+}
+
+/* Steps already played. */
+.kern-scene-steps [data-done] .kern-scene-step-no {
+  background: color-mix(in oklab, var(--color-accent-ink) 22%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.kern-scene-steps [data-done] .kern-tag {
+  color: var(--color-text-secondary);
+}
+
+.kern-scene-steps [aria-current] .kern-scene-step-no {
+  background: var(--color-accent-ink);
+  color: var(--color-surface-canvas);
+}
+
+/* ---- Narrow figure: panels stack, links run downwards ---- */
+
+@container (max-width: 40rem) {
+  .kern-scene-head {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-scene-stage {
+    padding: var(--space-5) var(--space-4) var(--space-5);
+  }
+
+  .kern-scene-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Stacked, a wide panel is as tall as its content. */
+  .kern-scene-panel[data-wide] {
+    flex: 0 1 auto;
+  }
+
+  /* Code wraps on a phone. */
+  .kern-scene-panel-body > span[data-code] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .kern-scene-panel {
+    flex: none;
+    min-height: 0;
+  }
+
+  .kern-scene-link {
+    flex: none;
+    align-self: center;
+    width: var(--stroke-hairline);
+    max-width: none;
+    height: calc(var(--space-7) + var(--space-1));
+  }
+
+  .kern-scene-link::before,
+  .kern-scene-link::after {
+    left: calc(-1 * (var(--space-1) - var(--stroke-hairline)));
+    right: auto;
+  }
+
+  .kern-scene-link::before {
+    top: calc(-1 * var(--space-1));
+  }
+
+  .kern-scene-link::after {
+    top: auto;
+    bottom: calc(-1 * var(--space-1));
+  }
+
+  .kern-scene-link-label {
+    left: var(--space-7);
+    bottom: auto;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  .kern-scene-packet {
+    left: 50%;
+    top: calc(var(--kern-at, 0.5) * 100%);
+    translate: -50% calc(var(--kern-at, 0.5) * -100%);
+  }
+
+  .kern-scene-packet[data-rest] {
+    top: 50%;
+    animation-name: kern-packet-column;
+  }
+
+  .kern-scene-trail {
+    left: 0;
+    top: calc(var(--kern-a) * 100%);
+    width: 100%;
+    height: calc((var(--kern-b) - var(--kern-a)) * 100%);
+  }
+
+  .kern-scene-steps li::before {
+    content: none;
+  }
+
+  .kern-scene-log {
+    margin-top: var(--space-5);
+    gap: var(--space-2);
+  }
+
+  /* Numerals only, with the current step's name at the right. */
+  .kern-scene-steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-scene-steps li + li {
+    border-left: 0;
+  }
+
+  .kern-scene-steps button {
+    padding: 0;
+  }
+
+  .kern-scene-steps button .kern-tag {
+    display: none;
+  }
+
+  .kern-scene-steps .kern-scene-current {
+    display: block;
+    margin-left: auto;
+    color: var(--color-text-primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-scene *,
+  .kern-scene *::before {
+    animation: none !important;
+    transition: none;
+  }
+}

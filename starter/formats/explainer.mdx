@@ -1,0 +1,64 @@
+---
+title: __TITLE__
+kicker: Explainer
+dek: One or two sentences that say what the reader will understand by the end.
+meta: __DATE__
+contents:
+  - { id: how, label: How it works }
+  - { id: code, label: In code }
+  - { id: numbers, label: What the numbers say }
+---
+
+import Section from '@kern/kit/Section.astro';
+import Sidenote from '@kern/kit/Sidenote.astro';
+import Figure from '@kern/kit/Figure.astro';
+import CodeBlock from '@kern/kit/CodeBlock.astro';
+import Stats from '@kern/kit/Stats.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Scene from '@kern/kit/scene/Scene.tsx';
+import { flow } from './scenes.ts';
+
+{/* An explainer shows a mechanism: say it in words, show it moving (Scene), show it in code,
+    then show the evidence. Keep every `contents` id in step with a <Section id>. */}
+
+Say what the thing is and why the reader should care, in two or three sentences.
+
+<Section id="how" n={1} title="How it works">
+
+Describe the mechanism in words first; the figure then confirms it.
+
+<Figure wide caption="Say what to look for in the figure.">
+  <Scene client:visible {...flow} />
+</Figure>
+
+</Section>
+
+<Section id="code" n={2} title="In code">
+
+<CodeBlock
+  file="example.ts"
+  langLabel="TypeScript"
+  mark={[1]}
+  code={`
+  const answer = await ask(question)
+  return answer
+  `}
+>
+  <p slot="note">What the marked line is doing.</p>
+</CodeBlock>
+
+</Section>
+
+<Section id="numbers" n={3} title="What the numbers say">
+
+<Stats
+  items={[
+    { value: '0%', label: 'First measure' },
+    { value: '0 ms', label: 'Second measure' },
+    { value: '0', label: 'Third measure' },
+  ]}
+/>
+
+<Callout>How the numbers were counted, if a reader could misread them.</Callout>
+
+</Section>

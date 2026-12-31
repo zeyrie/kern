@@ -1,0 +1,29 @@
+{
+  "name": "kern",
+  "version": "0.1.0",
+  "description": "Turns content into a designed, interactive single web page. AI agents write the page; Kern supplies the theme, the blocks and the checks.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "kern": "packages/cli/src/cli.mjs" },
+  "files": ["packages/cli/src", "packages/kit/src", "packages/kit/catalog.json", "tokens/dist", "starter", "skill", "README.md", "npm-shrinkwrap.json"],
+  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "tokens": "node tokens/build.mjs",
+    "test": "node --test packages/cli/test/lint.test.mjs packages/cli/test/cli.test.mjs",
+    "test:pages": "node --test --test-concurrency=1 packages/cli/test/pages.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "8.2.1",
+    "@astrojs/react": "7.1.11",
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource/ibm-plex-mono": "6.0.1",
+    "astro": "7.5.3",
+    "axe-core": "4.14.1",
+    "lucide-react": "1.96.0",
+    "playwright-core": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "subset-font": "2.10.0"
+  }
+}

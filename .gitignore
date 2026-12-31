@@ -1,0 +1,9 @@
+node_modules/
+.astro/
+dist/
+.DS_Store
+.kern/
+tokens/dist/
+*.tgz
+packaging/
+pages/*/node_modules

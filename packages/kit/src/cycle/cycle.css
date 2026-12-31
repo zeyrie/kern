@@ -1,0 +1,577 @@
+/* Cycle. A ring of stations with the middle of the ring showing the current step; logs,
+   steps and controls below it as in a Scene. Narrow figures scale the ring to fit. */
+
+.kern-cycle {
+  --kern-dot: calc(var(--space-2) + var(--space-1) / 2);
+  /* From a station's centre out to its label: clear of the dot, its halo and the label's gap. */
+  --kern-label-gap: calc(var(--space-3) + var(--space-1));
+  /* A mono label's advance plus letter-spacing is about 0.67em of the label size. */
+  --kern-side: calc(var(--kern-chars, 6) * var(--text-label) * 0.67 + var(--kern-label-gap));
+  container-type: inline-size;
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-raised);
+}
+
+.kern-cycle button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.kern-cycle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-cycle-play {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.kern-cycle-play svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  stroke-width: var(--stroke-rule);
+}
+
+.kern-cycle-play:hover {
+  color: var(--color-accent-ink);
+}
+
+/* Wide: the ring at the left, its log beside it. Narrow: the log under the ring. */
+.kern-cycle-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-6);
+}
+
+.kern-cycle-field {
+  position: relative;
+  width: 100%;
+}
+
+/* Before the first play the figure rests, dimmed, under a large play button in the ring. */
+.kern-cycle[data-idle] :is(.kern-cycle-ring, .kern-cycle-log) {
+  opacity: 0.45;
+}
+
+.kern-cycle[data-idle] .kern-cycle-centre {
+  opacity: 0;
+}
+
+.kern-cycle .kern-cycle-start {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.kern-cycle-start:hover {
+  color: var(--color-text-primary);
+}
+
+.kern-cycle-start svg {
+  box-sizing: content-box;
+  width: var(--space-7);
+  height: var(--space-7);
+  padding: var(--space-5);
+  border: var(--stroke-hairline) solid var(--color-line-rule);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  fill: currentColor;
+  stroke-width: var(--stroke-rule);
+  stroke-linejoin: round;
+  transition:
+    scale var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out);
+}
+
+.kern-cycle-start:hover svg {
+  scale: 1.06;
+  border-color: var(--color-line-strong);
+}
+
+/* Whatever arrives in the middle of the ring rises out of nothing. */
+@keyframes kern-cycle-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-1);
+  }
+}
+
+/* ---- Ring ---- */
+
+.kern-cycle-ring {
+  position: relative;
+  box-sizing: border-box;
+  width: max(5rem, min(22rem, calc(100% - 2 * var(--kern-side))));
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: 50%;
+}
+
+.kern-cycle-stations {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A station is a point on the ring; its dot and label sit around that point. */
+.kern-cycle-station {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.kern-cycle-station::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: var(--kern-dot);
+  height: var(--kern-dot);
+  translate: -50% -50%;
+  border: var(--stroke-hairline) solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  transition:
+    background-color var(--duration-settle) var(--ease-out),
+    border-color var(--duration-settle) var(--ease-out),
+    width var(--duration-settle) var(--ease-out),
+    height var(--duration-settle) var(--ease-out),
+    box-shadow var(--duration-settle) var(--ease-out);
+}
+
+/* A station the marker has reached stays marked. */
+.kern-cycle-station[data-state='visited']::before {
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-line);
+}
+
+.kern-cycle-station[data-state='current'] {
+  --kern-tone: var(--color-accent-ink);
+}
+
+.kern-cycle-station[data-tone='positive'] {
+  --kern-tone: var(--color-status-positive);
+}
+
+.kern-cycle-station[data-tone='caution'] {
+  --kern-tone: var(--color-status-caution);
+}
+
+.kern-cycle-station[data-tone='negative'] {
+  --kern-tone: var(--color-status-negative);
+}
+
+.kern-cycle-station[data-tone='info'] {
+  --kern-tone: var(--color-status-info);
+}
+
+.kern-cycle-station[data-tone='muted'] {
+  --kern-tone: var(--color-text-muted);
+}
+
+.kern-cycle-station[data-state='current']::before {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-color: var(--kern-tone);
+  background: var(--kern-tone);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in oklab, var(--kern-tone) 24%, transparent);
+}
+
+.kern-cycle-station-label {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition: color var(--duration-settle) var(--ease-out);
+}
+
+.kern-cycle-station[data-side='right'] .kern-cycle-station-label {
+  left: var(--kern-label-gap);
+  top: 0;
+  translate: 0 -50%;
+}
+
+.kern-cycle-station[data-side='left'] .kern-cycle-station-label {
+  right: var(--kern-label-gap);
+  top: 0;
+  translate: 0 -50%;
+}
+
+.kern-cycle-station[data-side='top'] .kern-cycle-station-label {
+  bottom: var(--kern-label-gap);
+  left: 0;
+  translate: -50% 0;
+}
+
+.kern-cycle-station[data-side='bottom'] .kern-cycle-station-label {
+  top: var(--kern-label-gap);
+  left: 0;
+  translate: -50% 0;
+}
+
+.kern-cycle-station[data-state='visited'] .kern-cycle-station-label {
+  color: var(--color-text-secondary);
+}
+
+.kern-cycle-station[data-state='current'] .kern-cycle-station-label {
+  color: var(--color-text-primary);
+}
+
+/* The part of the ring the marker has covered, drawn over the ring from the first station. */
+.kern-cycle-trail {
+  --kern-trail: calc(var(--stroke-rule) + var(--stroke-hairline));
+  position: absolute;
+  inset: calc(-1 * var(--stroke-rule));
+  border-radius: 50%;
+  background: conic-gradient(from var(--kern-from, 0deg), var(--color-accent-line) 0 var(--kern-sweep, 0deg), transparent 0);
+  /* Only the outer band of the disc shows: a ring as thick as the trail. */
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--kern-trail) - var(--stroke-hairline)), var(--color-text-primary) calc(100% - var(--kern-trail)));
+  pointer-events: none;
+}
+
+/* Which way round: an arrow half-way between every two stations, pointing clockwise. */
+.kern-cycle-way {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-line-strong);
+  transition: color var(--duration-settle) var(--ease-out);
+}
+
+.kern-cycle-way[data-passed] {
+  color: var(--color-accent-ink);
+}
+
+.kern-cycle-way svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--stroke-rule);
+}
+
+/* The marker travels along the ring, resting on the current station as a still. */
+.kern-cycle-marker {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  width: var(--space-4);
+  height: var(--space-4);
+  translate: -50% -50%;
+  border: calc(var(--stroke-rule) + var(--stroke-hairline)) solid var(--color-surface-raised);
+  border-radius: 50%;
+  background: var(--color-accent-ink);
+  pointer-events: none;
+}
+
+/* ---- The middle of the ring ---- */
+
+.kern-cycle-centre {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding-inline: var(--space-2);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.kern-cycle-centre-in {
+  max-width: 100%;
+  min-width: 0;
+  animation: kern-cycle-in var(--duration-settle) var(--ease-out) both;
+}
+
+/* Which round this is, when the steps go round more than once. */
+.kern-cycle-round {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.kern-cycle-status-slot {
+  display: block;
+  min-height: var(--leading-h3);
+  margin-bottom: var(--space-2);
+}
+
+/* The state the step leaves things in: the largest thing in the ring. */
+.kern-cycle .kern-cycle-status {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+.kern-cycle-status[data-tone='accent'] {
+  color: var(--color-accent-ink);
+}
+
+.kern-cycle-status[data-tone='positive'] {
+  color: var(--color-status-positive);
+}
+
+.kern-cycle-status[data-tone='caution'] {
+  color: var(--color-status-caution);
+}
+
+.kern-cycle-status[data-tone='negative'] {
+  color: var(--color-status-negative);
+}
+
+.kern-cycle-status[data-tone='info'] {
+  color: var(--color-status-info);
+}
+
+.kern-cycle-lines {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-height: calc(var(--kern-rows, 1) * (var(--leading-label) + var(--space-1)) - var(--space-1));
+  white-space: pre;
+}
+
+.kern-cycle-lines > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.kern-cycle-lines > span[data-dim] {
+  color: var(--color-text-muted);
+}
+
+/* ---- Log ---- */
+
+.kern-cycle-log {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.kern-cycle-log li {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  transition: color var(--duration-settle) var(--ease-out);
+}
+
+.kern-cycle-log li[data-state='done'] {
+  color: var(--color-text-secondary);
+}
+
+.kern-cycle-log li[data-state='waiting'] {
+  visibility: hidden;
+}
+
+.kern-cycle-log-no {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.kern-cycle-untyped {
+  opacity: 0;
+}
+
+.kern-cycle-caret {
+  display: inline-block;
+  width: var(--stroke-rule);
+  height: 1.1em;
+  margin-right: calc(-1 * var(--stroke-rule));
+  background: var(--color-text-primary);
+  vertical-align: text-bottom;
+}
+
+/* ---- Step strip ---- */
+
+.kern-cycle-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+.kern-cycle-steps li + li {
+  border-left: var(--stroke-hairline) solid var(--color-line-rule);
+}
+
+/* While playing, a line along the top of the current step shows how far through it is. */
+.kern-cycle-steps li {
+  position: relative;
+}
+
+.kern-cycle-steps li::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--stroke-hairline));
+  left: 0;
+  width: calc(var(--kern-progress, 0) * 100%);
+  height: var(--stroke-rule);
+  background: var(--color-accent-ink);
+}
+
+.kern-cycle-current {
+  display: none;
+}
+
+.kern-cycle-steps button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding: calc(var(--space-4) + var(--stroke-rule)) var(--space-5);
+  text-align: left;
+}
+
+.kern-cycle-step-no {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--leading-label);
+  height: var(--leading-label);
+  border-radius: var(--radius-s);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: 1;
+}
+
+.kern-cycle-steps button:hover .kern-tag,
+.kern-cycle-steps [aria-current] .kern-tag {
+  color: var(--color-text-primary);
+}
+
+/* Steps already played. */
+.kern-cycle-steps [data-done] .kern-cycle-step-no {
+  background: color-mix(in oklab, var(--color-accent-ink) 22%, var(--color-surface-raised));
+  color: var(--color-text-primary);
+}
+
+.kern-cycle-steps [data-done] .kern-tag {
+  color: var(--color-text-secondary);
+}
+
+.kern-cycle-steps [aria-current] .kern-cycle-step-no {
+  background: var(--color-accent-ink);
+  color: var(--color-surface-canvas);
+}
+
+/* ---- Narrow figure: the ring scales to the width, labels stay outside ---- */
+
+@container (max-width: 40rem) {
+  .kern-cycle-head {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-cycle-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-7) var(--space-2) var(--space-5);
+  }
+
+  .kern-cycle-log {
+    margin-inline: auto;
+    padding-inline: var(--space-2);
+  }
+
+  .kern-cycle .kern-cycle-status {
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+  }
+
+  .kern-cycle-status-slot {
+    min-height: var(--leading-small);
+    margin-bottom: var(--space-1);
+  }
+
+  .kern-cycle-steps li::before {
+    content: none;
+  }
+
+  /* Numerals only, with the current step's name at the right. */
+  .kern-cycle-steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .kern-cycle-steps li + li {
+    border-left: 0;
+  }
+
+  .kern-cycle-steps button {
+    padding: 0;
+  }
+
+  .kern-cycle-steps button .kern-tag {
+    display: none;
+  }
+
+  .kern-cycle-steps .kern-cycle-current {
+    display: block;
+    margin-left: auto;
+    color: var(--color-text-primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kern-cycle *,
+  .kern-cycle *::before {
+    animation: none !important;
+    transition: none;
+  }
+}

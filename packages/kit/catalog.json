@@ -1,0 +1,311 @@
+{
+  "note": "Every block is imported from @kern/kit/<File>. Prose, headings, lists, links, tables and fenced code are plain Markdown. Use a block where it carries meaning the prose cannot. The catalog is what the kit offers, not a limit: when the content needs something else, build it in the page (see the skill, 'Beyond the kit').",
+  "tones": "muted | accent | positive | caution | negative | info. Colour is for meaning only: positive = done or good, caution = in progress or take care, negative = failed or danger, info = planned or neutral news.",
+  "blocks": [
+    {
+      "name": "Page",
+      "import": "import Page from '@kern/kit/Page.astro';",
+      "use": "The shell of every page; Kern's route places it, so a page does not write it (only a project with its own src/pages does). Named slots: header (Header), rail (Contents); the default slot is the content.",
+      "props": {
+        "title": "string, required: the browser title",
+        "description": "string: meta description",
+        "lang": "string, default 'en'",
+        "footer": "string: one line at the foot"
+      },
+      "example": "<Page title={title} description={dek}>\n  <Header slot=\"header\" title={title} dek={dek} />\n  <Contents slot=\"rail\" items={contents} />\n  <Content />\n</Page>"
+    },
+    {
+      "name": "Header",
+      "import": "import Header from '@kern/kit/Header.astro';",
+      "use": "The title block, once per page. It renders the only h1.",
+      "avoid": "Titles over about 60 characters; a dek over two sentences.",
+      "props": {
+        "title": "string, required",
+        "kicker": "string: small line above the title, e.g. 'Explainer · 12 min read'",
+        "dek": "string: one or two sentences under the title",
+        "meta": "string: date and source line"
+      },
+      "example": "<Header slot=\"header\" kicker=\"Explainer\" title=\"How a request finds its way through the cache\" dek=\"Three layers sit between a click and the database.\" meta=\"Dec 27, 2026\" />"
+    },
+    {
+      "name": "Contents",
+      "import": "import Contents from '@kern/kit/Contents.astro';",
+      "use": "The contents rail beside the text on wide screens. Use on pages with three or more sections.",
+      "avoid": "Essays and short pages. Labels over about 24 characters.",
+      "props": {
+        "items": "{ id, label }[], required: each id must match a <Section id>",
+        "label": "string, default 'Contents'"
+      },
+      "example": "<Contents slot=\"rail\" items={[{ id: 'edge', label: 'The edge answers first' }]} />"
+    },
+    {
+      "name": "Section",
+      "import": "import Section from '@kern/kit/Section.astro';",
+      "use": "A numbered section with an h2. Leave a blank line after the opening tag and before the closing tag so the Markdown inside is parsed.",
+      "props": {
+        "id": "string, required: the anchor; list it in the front matter `contents`",
+        "title": "string, required",
+        "n": "number | string: the section number shown beside the title"
+      },
+      "example": "<Section id=\"edge\" n={1} title=\"The edge answers first\">\n\nProse and blocks.\n\n</Section>"
+    },
+    {
+      "name": "Sidenote",
+      "import": "import Sidenote from '@kern/kit/Sidenote.astro';",
+      "use": "An aside, written inline at the point in the sentence it belongs to. Sits in the margin on wide screens and folds into the text on narrow ones.",
+      "avoid": "More than one per paragraph, or notes over about 40 words: they collide in the margin (kern check reports layout/overlap). Do not put one in the paragraph just before a wide figure.",
+      "props": {
+        "n": "number | string, required: the note number, counted from 1 through the page"
+      },
+      "example": "…and only then the database.<Sidenote n={1}>The browser's own cache answers before any of these.</Sidenote>"
+    },
+    {
+      "name": "Preview",
+      "import": "import Preview from '@kern/kit/Preview.astro';",
+      "use": "A link that shows where it leads: a small mark before the link text and, on hover or keyboard focus, a card under it with the destination's picture (if given), its site and its title. Use it for the few links a reader is likely to follow or want to judge before following: the source, the repository, the paper. Everything in the card is written with the page; nothing is fetched from the destination when it opens, and there is no JavaScript. On touch screens it is a plain link.",
+      "avoid": "Every link on the page: two or three previews stand out, twenty do not. A title or note you have not read on the destination itself. A picture loaded from another site: save it in the page's src/assets and import it. Use inside a heading, a table cell or a figure.",
+      "props": {
+        "href": "string, required",
+        "title": "string, required: the destination's own title, e.g. 'anomalyco/opencode'",
+        "site": "string: shown small above the title; taken from href when left out",
+        "note": "string: one sentence about it",
+        "image": "an imported image or an address: a picture of the destination, e.g. its social card (about 1.91:1; it is cropped to that)",
+        "kind": "'site' | 'repo' | 'docs' | 'paper' | 'video', default 'site': chooses the mark"
+      },
+      "example": "…ask your agent to look at <Preview href=\"https://github.com/anomalyco/opencode\" kind=\"repo\" title=\"anomalyco/opencode\" note=\"The open source AI coding agent.\">OpenCode</Preview>."
+    },
+    {
+      "name": "Links",
+      "import": "import Links from '@kern/kit/Links.astro';",
+      "use": "A short list of places to go, each a name and a few words about it: sources, further reading, related projects, talks. Pointing at one (or tabbing to it) brings it forward: the others step back, a mark slides in before its name, an arrow shows that it leaves the page, and its `meta` (a length, a date, where it appeared) appears at the end of the row. On touch screens the meta is always shown. No JavaScript. Use it at the end of a page or a section instead of a bulleted list of links.",
+      "avoid": "More than about eight items in one list; split by `label`. Notes over about 40 characters. Putting something the reader must know in `meta`: it is hidden until the row is pointed at. Links inside a sentence: that is a plain link, or `Preview`.",
+      "props": {
+        "label": "string: a small heading over the list, e.g. 'Media'",
+        "items": "{ href, name, note?: string (a few words beside the name), meta?: string (shown when pointed at: 'Rotcast, 47 min'), kind?: 'site' | 'repo' | 'docs' | 'paper' | 'video' (chooses the mark; default 'site') }[], required"
+      },
+      "example": "<Links\n  label=\"Further reading\"\n  items={[\n    { href: 'https://github.com/anomalyco/opencode', name: 'OpenCode', note: 'an open source coding agent', kind: 'repo' },\n    { href: 'https://example.com/talk', name: 'Power in the Blood', note: 'a talk about the language', meta: 'Happy Path Programming, 1 h 31 min', kind: 'video' },\n  ]}\n/>"
+    },
+    {
+      "name": "Figure",
+      "import": "import Figure from '@kern/kit/Figure.astro';",
+      "use": "Frames a Scene, image or diagram and gives it a caption.",
+      "props": {
+        "label": "string: e.g. 'Fig. 2 — …', set above the figure. Only for what has no title of its own (an image, RankBars): Scene, Gates, Cycle, Lanes, UnitGrid and Trace take the title as their own `title`, inside their frame",
+        "caption": "string: what to look for",
+        "wide": "boolean: extend across the text and margin columns; use for scenes and anything with three or more panels"
+      },
+      "example": "<Figure wide caption=\"Press play to watch a request travel.\">\n  <Scene client:visible {...cacheMiss} />\n</Figure>"
+    },
+    {
+      "name": "Trace",
+      "import": "import Trace from '@kern/kit/trace/Trace.tsx';            // in content.mdx\nimport { session } from './scenes.ts';                    // in content.mdx\nimport type { TraceProps } from '@kern/kit/trace/Trace.tsx'; // in src/scenes.ts",
+      "use": "A process played back as one continuous timeline: a numbered transcript (someone asks, commands or code run, results come back) and, beside it, the things it touches (files, tools, services, values). It waits under a large play button and never starts by itself; then text types out, each line that uses something draws a connector to it, and new things appear as they are created. It can show much more, all of it optional data, and a trace that uses what fits its story is better than a bare one: a step that thinks before it acts (`think`), what a tool was called with (`args`), a size (`badge`), a tag on a result (`resultTag`); a line that brings items into the side panel while a meter is scanned (`adds` with `side.meter`), a loop whose ticks fill as it runs (`repeat`), a marked word (`mark`); a side panel that says it is empty (`side.empty`) and what it is (`side.note`); and a second transcript raced on the same clock (`versus`), each with a bar of its turns and calls, a counter and a clock (`count`, `seconds`). Pause and replay sit under the transcript (Space and R while the pointer is over the figure; the buttons say so). Replay rewinds: the trace un-plays itself under a band of distortion that sweeps up the figure. It makes quiet sounds when the reader turns sound on in the page bar. The still, and the state with reduced motion, is the finished trace. Written as data in src/scenes.ts. Always pass client:visible={{ rootMargin: '800px' }} and wrap it in <Figure wide>. Prefer it to Scene when the story is a sequence of actions by one actor, or two ways of doing one job.",
+      "avoid": "More than seven steps or about sixteen lines in all per transcript: it must fit a screen. More than six side items. Lines over about 56 characters, or about 44 with `versus` (they do not wrap on desktop; kern check reports scene/fit). Item names over about 26 characters. Inventing output, counts or timings: say so in the text when an example is an illustration. `versus` together with `side`: the second transcript takes the side panel's place. Effects the story does not have: a meter with nothing to count, thinking dots on every step.",
+      "props": {
+        "title": "string, required: 'Fig. 1 — …'",
+        "main": "{ title: string, steps: TraceStep[], seconds?: number }, required: the transcript. `seconds` is the real duration its footer clock ends on; without it the clock shows playing time",
+        "TraceStep": "{ label: string (who acts: 'You', 'Run', 'Agent'; shown in capitals), kind?: 'say' | 'run' (say = prose, the default; run = code or commands, with a spinner then a tick), lines: (string | TraceLine)[], think?: boolean (three dots before it acts; each thinking step is one turn in the footer), args?: string (quiet text after the label: what it was called with), badge?: string (small text at the right of the head: '4 lines'), result?: string (a quiet line when a run step finishes, e.g. its output), resultTag?: string (small label at the right of the result: 'in context'), tone?: 'positive' | 'negative' (colours the result) }",
+        "TraceLine": "{ text: string, to?: string (id of the side item this line reads, writes or creates: draws a connector to it), adds?: string[] (ids of side items this line brings in, e.g. a search: they appear when it has run, and the side meter is scanned meanwhile), call?: boolean (the line calls something though no connector is drawn; calls are tallied in the step's head when there is no side panel, and drawn thin in the footer bar), repeat?: number (the line runs this many times: ticks at its right fill as it works), mark?: string (one word of the line to mark, e.g. a variable the side panel holds; code lines only), dim?: boolean }",
+        "side": "{ title: string, items: TraceItem[], empty?: string ('nothing else loaded': shown until the first new item arrives), note?: string (a quiet line under the panel: 'kept between scripts · never in context'), meter?: { label: string, total: number, unit?: string } (a row of `total` ticks under the panel, one locked per item brought in by `adds`: 'Slack MCP · 2 of 30 loaded') }: what the transcript touches, top to bottom in the order first used. Leave out for a transcript alone or with `versus`",
+        "TraceItem": "{ id: string, name: string, detail?: string (a second, quieter line), tag?: string (small label at the right), present?: boolean (there from the start; other items appear the first time a line points to them or adds them) }",
+        "versus": "{ title: string, steps: TraceStep[], seconds?: number }: a second transcript beside the first, played on the same clock from the same controls; the one that finishes first is ticked first. Use it to race two ways of doing the same job",
+        "prompt": "{ label: string, text: string }: what was asked, shown unnumbered at the top of each transcript; with `versus`, both get the same one",
+        "count": "string: turns on each transcript's footer (a bar that is thick while a step thinks and writes and thin while a call is out, a counter, a clock) and names what is counted, e.g. 'model turns'. Choose a word that reads with any number",
+        "speed": "number, default 1",
+        "labels": "{ play?, pause?, replay?, step?, of? }: the words on its controls and counts, for a page that is not in English"
+      },
+      "example": "// src/scenes.ts\nexport const session: TraceProps = {\n  title: 'Fig. 1 — A deploy, start to finish',\n  main: {\n    title: 'Terminal',\n    steps: [\n      { label: 'You', lines: ['Ship the fix to production.'] },\n      { label: 'Run', kind: 'run', lines: [{ text: 'git push origin main', to: 'repo' }], result: 'main -> main' },\n      { label: 'Run', kind: 'run', lines: [{ text: './deploy --env production', to: 'image' }, { text: '  health check', to: 'service' }], result: 'live in 41 s', tone: 'positive' },\n      { label: 'Agent', lines: ['Deployed. The health check passed.'] },\n    ],\n  },\n  side: {\n    title: 'Touched',\n    items: [\n      { id: 'repo', name: 'origin/main', present: true },\n      { id: 'image', name: 'registry/app:42', detail: 'built by the deploy' },\n      { id: 'service', name: 'app.production', tag: 'live' },\n    ],\n  },\n};\n// content.mdx\n<Figure wide caption=\"…\"><Trace client:visible={{ rootMargin: '800px' }} {...session} /></Figure>\n\n// Two ways raced, with thinking, calls and a loop:\nexport const race: TraceProps = {\n  title: 'Fig. 2 — A call at a time, and as one script',\n  prompt: { label: 'You', text: 'Reply to the open crash reports.' },\n  count: 'model turns',\n  main: { title: 'Direct tool calls', steps: [\n    { label: 'list_issues', kind: 'run', think: true, args: '{ state: \"open\" }', lines: [{ text: '47 issues', call: true, dim: true }] },\n    { label: 'Agent', think: true, lines: ['Replied to 3 crash reports.'] },\n  ] },\n  versus: { title: 'Code mode', steps: [\n    { label: 'Execute', kind: 'run', think: true, badge: '3 lines', lines: [{ text: 'const issues = await github.list_issues()', call: true }, { text: 'for (const issue of issues)', repeat: 3 }, '  await github.add_comment(issue)'] },\n    { label: 'Agent', think: true, lines: ['Replied to 3 crash reports.'] },\n  ] },\n};\n\n// A panel that fills as things are found:\n// lines: [{ text: 'const found = await search(\"post a message\")', adds: ['post', 'channels'] }]\n// side: { title: 'Tools in context', empty: 'nothing else loaded', meter: { label: 'Slack MCP', total: 30, unit: 'loaded' }, items: [...] }"
+    },
+    {
+      "name": "Scene",
+      "import": "import Scene from '@kern/kit/scene/Scene.tsx';            // in content.mdx\nimport { flow } from './scenes.ts';                       // in content.mdx\nimport type { SceneProps } from '@kern/kit/scene/Scene.tsx'; // in src/scenes.ts",
+      "use": "An animated schematic of something moving between two to four parts that talk to each other (requests, messages, hand-offs between services), played as one continuous flow or stepped through by the reader. Written as data in src/scenes.ts. Each step is a complete still; when played, a link's packet travels from the panel that sends it to the one that receives it, and the receiving panel keeps its previous state until the packet lands, so give a receiving panel the state it has after arrival. Each step's caption is typed onto its own line under the panels and stays, so the finished figure lists what happened: write captions as one short sentence each. A panel can hold code (`wide` on the panel, `code` on its lines): numbered and coloured, with the line at work banded (`focus`), the line it stopped on carrying a pause mark (`held`), the whole panel stepping back while it is suspended or stopped (`dim`), and a meter that says what it holds (`meter.note`). That is enough to show something paused, saved, restarted and resumed. Always pass client:visible and wrap it in <Figure wide>. For a sequence of actions by one actor, use Trace. Like every played figure, its replay rewinds (the figure un-plays itself under a band of distortion), Space plays or pauses and R replays while the pointer is over it, and its play button says so.",
+      "avoid": "More than four panels or six steps; panel lines over about 22 characters (mono, no wrapping); packets over about 6 characters; flows that branch or loop back across panels, since panels are a single row and links join neighbours only (show a return trip as a `reverse` packet). kern check reports text that does not fit as scene/fit.",
+      "props": {
+        "title": "string, required: 'Fig. 1 — …'",
+        "panels": "{ id, title, wide?: boolean }[], required: left to right. Titles are shown in capitals, so use names ('Your page'), not file names or paths. `wide` gives a panel twice the room, for one that holds code (lines up to about 44 characters; they wrap on a phone)",
+        "steps": "Step[], required. Step = { label (one or two words), caption (one sentence), panels: Record<panelId, PanelState>, links?: LinkState[] }",
+        "PanelState": "{ status?: string (one or two words, shown in capitals on one line), tone?: Tone, lines?: (string | Line)[], meter?: { label, filled, total, note? } (`note` says what the cells hold, at the right: 'script.snapshot'), dim?: boolean (the panel steps back: suspended, stopped) }",
+        "Line": "{ text, dim?: boolean, code?: boolean (numbered and coloured as code), focus?: boolean (the line at work in this step), held?: boolean (the line it stopped on: banded, with a pause mark) }. Keep a code panel's lines the same in every step and move only `focus` and `held`, so nothing jumps",
+        "LinkState": "{ label?: string, active?: boolean, packet?: string, reverse?: boolean }; entry i joins panel i and i + 1; reverse sends the packet right to left. Give one entry per link in every step; use {} for a link where nothing is happening. packet is a short token (\"GET\", \"200\", \"event\"); put longer text in label.",
+        "initialStep": "number, default 0: the still shown where the figure cannot play (no JavaScript, reduced motion, print); a reader who can play it sees the start, before anything has happened; pick the most telling one",
+        "dwell": "number, default 2200: ms per step while playing"
+      },
+      "example": "// src/scenes.ts\nexport const flow: SceneProps = {\n  title: 'Fig. 1 — A request and its answer',\n  panels: [{ id: 'a', title: 'Browser' }, { id: 'b', title: 'Server' }],\n  steps: [\n    { label: 'Ask', caption: 'The browser asks.', panels: { a: { status: 'Sending', tone: 'accent', lines: ['GET /page'] }, b: { status: 'Idle' } }, links: [{ label: '4 ms', active: true, packet: 'GET' }] },\n    { label: 'Answer', caption: 'The server answers.', panels: { a: { status: 'Done', tone: 'positive' }, b: { status: '200 OK', tone: 'positive' } }, links: [{ active: true, packet: '200', reverse: true }] },\n  ],\n};\n// content.mdx\n<Figure wide caption=\"…\"><Scene client:visible {...flow} /></Figure>"
+    },
+    {
+      "name": "Sequence",
+      "import": "import Sequence from '@kern/kit/sequence/Sequence.tsx';            // in content.mdx\nimport { handshake } from './scenes.ts';                          // in content.mdx\nimport type { SequenceProps } from '@kern/kit/sequence/Sequence.tsx'; // in src/scenes.ts",
+      "use": "A source and what it means, drawn as it is written: a file types out on the left; on the right its actors stand over their lifelines and each message is drawn between them the moment the line that sends it is written; under the diagram, checks arrive one at a time with their verdicts, then a summary. Use it for protocols, handshakes, API exchanges, and any spec or code whose point is who sends what to whom and whether it holds. It also works as a plain sequence diagram: leave out `source` and `checks`. Give it `variants` for the flaw and the fix (or before and after): played, the figure closes like an iris and opens on the next, and the reader can pick one; `mark` shows in the source what differs, and message `tone` colours the arrows. Give a variant `findings` for a review: a magnifying glass travels to each flaw in turn (a message, or the marked part of a line), enlarges it, and leaves it ringed with a note. It waits under a play button, rewinds on replay, and takes Space and R like every played figure. Written as data in src/scenes.ts. Always pass client:visible and wrap it in <Figure wide>.",
+      "avoid": "More than four actors, about eight messages or about eighteen source lines per variant. Source lines over about 42 characters (they do not wrap on desktop; kern check reports scene/fit). Message labels over about 20 characters between neighbouring actors. More than three findings per variant; notes over about 36 characters. More than three variants. Verdicts you did not get from a real run: say so in the text when it is an illustration. For hand-offs between parts whose state matters, use Scene; for one actor's sequence of actions, Trace.",
+      "props": {
+        "title": "string, required: 'Fig. 1 — …'",
+        "file": "string: the source's name, over it: 'simple.vp'",
+        "actors": "{ id, label }[], required: left to right",
+        "variants": "SequenceVariant[], required: one, or several versions of the same thing",
+        "SequenceVariant": "{ label: string (one or two words, on its tab), status?: string (the outcome, shown in the head once the checks are in: 'Attack found'), tone?: Tone (colours the status and the summary), source?: (string | SourceLine)[], messages: Message[], findings?: Finding[], checks?: SequenceCheck[], summary?: string (a line under the checks) }",
+        "SourceLine": "{ text: string, sends?: number (index of the message this line sends: it is drawn as the line is written; messages no line sends are drawn in order after the source), mark?: string (a part of the line to mark: what differs from the other variant, or what a finding is about) }. A plain string is a line; '' is a blank line",
+        "Message": "{ from: actorId, to: actorId, label: string, tone?: Tone ('negative' for one that can be tampered with, 'positive' for a safe one) }",
+        "Finding": "{ message?: number (index of the message it is about) or line?: number (0-based index of the source line; its `mark` is what gets ringed), note: string (what is wrong, in a few words) }: visited by the magnifying glass in this order",
+        "SequenceCheck": "{ text: string ('confidentiality?'), detail?: string (about what, quieter), verdict: string (shown in capitals: 'Pass'), tone: 'positive' | 'negative' (a tick or a cross) }",
+        "keywords": "string[]: words to colour as keywords when the source is not JavaScript or a shell command",
+        "initialVariant": "number, default 0: the still shown where the figure cannot play (no JavaScript, reduced motion, print)",
+        "labels": "{ play?, pause?, replay?, diagram?, checks?, to? }: the words on its parts ('Diagram', 'Checks'), for another language or another name ('Protocol diagram', 'Security queries')"
+      },
+      "example": "// src/scenes.ts\nexport const revalidate: SequenceProps = {\n  title: 'Fig. 1 — A second visit, without and with a validator',\n  file: 'two-visits.http',\n  keywords: ['GET'],\n  labels: { diagram: 'Who sends what', checks: 'What the second visit cost' },\n  actors: [{ id: 'edge', label: 'edge' }, { id: 'origin', label: 'origin' }],\n  variants: [\n    {\n      label: 'No validator', status: 'Sent twice', tone: 'negative',\n      source: ['# a minute later: the copy is stale', { text: 'Edge → Origin: GET /app.css', sends: 0 }, { text: 'Origin → Edge: 200, 48 KB', sends: 1, mark: '200, 48 KB' }],\n      messages: [{ from: 'edge', to: 'origin', label: 'GET' }, { from: 'origin', to: 'edge', label: '200 · 48 KB', tone: 'negative' }],\n      findings: [{ message: 1, note: 'the same 48 KB, sent again' }],\n      checks: [{ text: 'stale copy reused?', detail: '/app.css', verdict: 'No', tone: 'negative' }],\n      summary: '48 KB for a file that did not change',\n    },\n    {\n      label: 'With an ETag', status: 'Sent once', tone: 'positive',\n      source: ['# a minute later: the copy is stale', { text: 'Edge → Origin: GET /app.css', sends: 0 }, { text: '  If-None-Match: \"9f3\"', mark: 'If-None-Match: \"9f3\"' }, { text: 'Origin → Edge: 304, no body', sends: 1, mark: '304, no body' }],\n      messages: [{ from: 'edge', to: 'origin', label: 'GET + ETag' }, { from: 'origin', to: 'edge', label: '304', tone: 'positive' }],\n      checks: [{ text: 'stale copy reused?', detail: '/app.css', verdict: 'Yes', tone: 'positive' }],\n      summary: 'headers only',\n    },\n  ],\n};\n// content.mdx\n<Figure wide caption=\"…\"><Sequence client:visible {...revalidate} /></Figure>"
+    },
+    {
+      "name": "Lanes",
+      "import": "import Lanes from '@kern/kit/lanes/Lanes.astro';            // in content.mdx\nimport { lanes } from './scenes.ts';                      // in content.mdx\nimport type { LanesProps } from '@kern/kit/lanes/Lanes.astro'; // in src/scenes.ts",
+      "use": "Several actors on one time axis, like a Gantt chart: one lane per actor (an agent, a service, a person), with spans for what it did, outlined hatched spans for waiting, dots for moments (a question asked), and dashed guides across all lanes (a wave starts). It answers who worked in parallel, who waited for whom, and how long. Give it a `key` so colours, hatching and dots are explained once and short bars need no label; put each lane's total time in its `detail`. Hovering a bar shows its times. Static on purpose: no JavaScript, no playback. Wrap it in <Figure wide label caption>. Prefer it to Trace when the story is several actors at once rather than one actor's sequence. The first time it scrolls into view, time sweeps left to right across every lane at once, uncovering what each actor did; with reduced motion it is simply drawn.",
+      "avoid": "More than about six lanes. Made-up times: spans must come from real timings. Span labels longer than the span (they are hidden on bars too short for them; kern check reports layout/fit when they do not fit). Lane names over about 16 characters.",
+      "props": {
+        "title": "string: 'Fig. 3 — …', shown in a bar at the top of the frame like Scene's; give it here, not as Figure's label",
+        "axis": "{ to: number, step: number, clock?: 'HH:MM' }, required: minutes from 0 to `to`, a tick every `step`; with clock, ticks show clock times",
+        "lanes": "{ name, detail?, spans: { from, to, label?, tone?, wait? }[], marks?: { at, label, to? }[] }[], required: minutes from the start; `wait` draws an outlined, hatched span; a mark's `to` is another lane's name, and draws a line from the dot to that lane (who it turned to)",
+        "guides": "{ at, label }[]: dashed lines across every lane",
+        "key": "{ label, tone?, wait?, mark? }[]: the legend under the axis; one entry per tone used, one with `wait` for waiting spans, one with `mark` for the dots"
+      },
+      "example": "// src/scenes.ts\nexport const lanes: LanesProps = {\n  axis: { to: 30, step: 10, clock: '09:00' },\n  guides: [{ at: 12, label: 'Wave 2' }],\n  key: [{ label: 'plans', tone: 'accent' }, { label: 'builds', tone: 'positive' }, { label: 'waits', wait: true }, { label: 'asks', mark: true }],\n  lanes: [\n    { name: 'Lead', spans: [{ from: 0, to: 5, label: 'plan', tone: 'accent' }, { from: 5, to: 30, wait: true }] },\n    { name: 'Builder', detail: 'Flash', spans: [{ from: 5, to: 20, label: 'build', tone: 'positive' }], marks: [{ at: 8, label: 'questions', to: 'Lead' }] },\n  ],\n};\n// content.mdx\n<Figure wide label=\"Fig. 2 — Who worked when\" caption=\"…\"><Lanes {...lanes} /></Figure>"
+    },
+    {
+      "name": "Gates",
+      "import": "import Gates from '@kern/kit/gates/Gates.tsx';             // in content.mdx\nimport { gates } from './scenes.ts';                      // in content.mdx\nimport type { GatesProps } from '@kern/kit/gates/Gates.tsx'; // in src/scenes.ts",
+      "use": "A decision made by thresholds, case by case; it answers why the rule decided what it did. Each question is a score bar; from its limit upwards the track is tinted, the zone a risk must stay out of or a fit must reach. A risk whose bar enters its zone fires, a fit that reaches its zone passes; each row carries a sign as well as colour, the rows that decided the case are banded, and each group's head counts them ('1 fires', 'all pass'). Played, each case has three beats in the order the rule is applied: risks, then fit, then the verdict. The reader can also step through the cases. Use it for routing, scoring, eligibility, alerts. Written as data in src/scenes.ts. Always pass client:visible and wrap it in <Figure wide>. Like every played figure, its replay rewinds (the figure un-plays itself under a band of distortion), Space plays or pauses and R replays while the pointer is over it, and its play button says so.",
+      "avoid": "More than about six cases or eighteen gates. Scores that were not really measured. Gate labels over about 14 characters; verdicts over one word; a `why` over one sentence. Showing a gate as deciding when the real rule does not use it for that case: list it in `skip`. Note groups that take a column to say nothing: leave them out.",
+      "props": {
+        "title": "string, required: 'Fig. 1 — …'",
+        "groups": "{ title, rule?, kind: 'risk' | 'fit' | 'note', gates: { id, label, limit? }[] }[], required: limits 0..1; notes have none",
+        "cases": "{ label, brief, scores: Record<gateId, number>, skip?: gateId[], verdict, tone?, why }[], required: the verdict is given, not computed, so check it against the bars; `skip` lists gates the rule does not apply to this case (shown dimmed, deciding nothing)",
+        "initialCase": "number, default 0: the still shown where the figure cannot play (no JavaScript, reduced motion, print); a reader who can play it sees the start, before anything has happened",
+        "dwell": "number, default 5000: ms per case while playing"
+      },
+      "example": "// src/scenes.ts\nexport const gates: GatesProps = {\n  title: 'Fig. 1 — Who builds it',\n  groups: [\n    { title: 'Risks', rule: 'Any one sends it to the senior.', kind: 'risk', gates: [{ id: 'security', label: 'security', limit: 0.3 }] },\n    { title: 'Fit', kind: 'fit', gates: [{ id: 'exact', label: 'exact', limit: 0.8 }] },\n  ],\n  cases: [{ label: 'Case A', brief: 'A small, exact change.', scores: { security: 0.02, exact: 0.94 }, verdict: 'Junior', tone: 'positive', why: 'No risk, and the brief is exact.' }],\n};\n// content.mdx\n<Figure wide caption=\"…\"><Gates client:visible {...gates} /></Figure>"
+    },
+    {
+      "name": "UnitGrid",
+      "import": "import UnitGrid from '@kern/kit/units/UnitGrid.tsx';        // in content.mdx\nimport type { UnitGridProps } from '@kern/kit/units/UnitGrid.tsx'; // in src/scenes.ts",
+      "use": "A whole record at a glance: every item as one small square, coloured by kind (ok, failed, …) and grouped in rows. It answers how it went overall, group against group (each group lists its count per kind), and what happened in one item (hover, tap or the arrow keys show its name, meta and note under the grid). The legend counts each kind; pressing one dims the others and jumps to its first item, so start on the item the text talks about with `initial`. Use it when every item matters, not only the totals (test runs, incidents, tasks, outcomes). Not stepped, no sound. Always pass client:visible and wrap it in <Figure wide>; large data can come from a JSON file imported in the MDX. A large record can be looked things up in: `filters` are groups of tags (an operating system, a kind of value) and `search` adds a box over names, ids, notes and sources; what does not match steps back and a count says how many do. An item can name its `related` items (pressing one goes there) and, with an `id`, has a link to itself that the figure opens on. Pointing at a mark always shows it; a click pins one, and the details return to it when the pointer leaves the marks, so they can be reached (a second click lets go). `list` adds a switch that lays every matching item out under the grid. Two layouts show the same data: `grid` (default) is the record at a glance; `layout=\"map\"` is for looking things up, with the groups and their marks at the left and the chosen group's items listed at the right, one of them open, and arrows to step through. Give kinds a `shape` so they can be told apart without colour. In the map, everything that matches is listed under its group's name and the list scrolls to the open item, which is tinted in its kind's colour; a legend kind filters like the other filters; pressing a group's name keeps to that group; each group's count is of what matches; a mark names itself when pointed at; and Expand fills the window (Escape closes). `footer` is a quiet line under the figure (what the record is, its version); `download` offers the data as a JSON file.",
+      "avoid": "More than about 300 items, or one item per row (use a table). Kinds without meaning: colour must say what the item's kind is, through tone, and two kinds must not share a tone. Notes over about 200 characters (they are cut at four lines). The map layout for a record the reader only needs to take in at a glance, or the grid for one they will search: choose by what the reader does. More than three filter groups or about five options in one.",
+      "props": {
+        "title": "string, required",
+        "kinds": "{ id, label, tone, shape?: 'square' | 'circle' | 'triangle' | 'diamond' }[], required: the legend, in order",
+        "groups": "{ name, detail?, units: { kind, name, meta?, note?, id?: string (unique, safe in an address; needed for links and `related`), tags?: string[] (ids of the filter options it belongs to), source?: string (where it comes from), related?: string[] (ids of other items) }[] }[], required",
+        "initial": "{ group, unit }, default the first: the item shown before the reader chooses",
+        "layout": "'grid' | 'map', default 'grid'",
+        "filters": "{ label, options: { id, label }[] }[]: groups of tags; one option per group can be on",
+        "search": "boolean: a search box over names, ids, meta, notes and sources",
+        "list": "boolean: a switch that lists every matching item under the grid",
+        "labels": "{ all?, search?, clear?, none?, of?, list?, related?, source?, link?, copied?, previous?, next?, expand?, close?, download? }: the words on its controls",
+        "footer": "string: a line under the figure",
+        "download": "boolean | string: offers the record as JSON; a string names the file"
+      },
+      "example": "<Figure wide caption=\"…\"><UnitGrid client:visible title=\"Fig. 4 — Every test run\" kinds={[{ id: 'pass', label: 'passed', tone: 'positive' }, { id: 'fail', label: 'failed', tone: 'negative' }]} groups={[{ name: 'main', units: [{ kind: 'pass', name: 'run 1', meta: 'Dec 27 · 4 min' }] }]} /></Figure>"
+    },
+    {
+      "name": "Cycle",
+      "import": "import Cycle from '@kern/kit/cycle/Cycle.tsx';             // in content.mdx\nimport { loop } from './scenes.ts';                       // in content.mdx\nimport type { CycleProps } from '@kern/kit/cycle/Cycle.tsx'; // in src/scenes.ts",
+      "use": "A process that comes back to where it started; it answers how something feeds back into itself. Three to eight stations on a ring with an arrow between every two, so the direction is always visible. Each step sends a marker clockwise to its station, leaving a trail over the part of the ring covered; on landing the station lights and the middle of the ring shows the step's status and lines, and then its caption is typed into the log beside the ring. When the steps pass the first station again, the middle counts the rounds ('Round 2'): end on a step that shows what the second round does differently. Use it for feedback and learning loops, release cycles, retry loops. Written as data in src/scenes.ts. Always pass client:visible and wrap it in <Figure wide>. Like every played figure, its replay rewinds (the figure un-plays itself under a band of distortion), Space plays or pauses and R replays while the pointer is over it, and its play button says so.",
+      "avoid": "Processes that do not loop (use Scene or Trace). More than eight stations or about eight steps. Station labels over about 12 characters; a status over about 12 characters; centre lines over about 22 characters, more than three of them.",
+      "props": {
+        "title": "string, required",
+        "stations": "{ id, label }[], required: clockwise from the top",
+        "steps": "{ at: stationId, label, caption, status?, tone?, lines?: (string | { text, dim? })[] }[], required",
+        "initialStep": "number, default 0: the still shown where the figure cannot play (no JavaScript, reduced motion, print); a reader who can play it sees the start, before anything has happened",
+        "dwell": "number, default 3000: ms per step while playing",
+        "round": "string, default 'Round': the word that counts rounds when the steps go round more than once"
+      },
+      "example": "// src/scenes.ts\nexport const loop: CycleProps = {\n  title: 'Fig. 1 — The release loop',\n  stations: [{ id: 'build', label: 'Build' }, { id: 'ship', label: 'Ship' }, { id: 'learn', label: 'Learn' }],\n  steps: [\n    { at: 'build', label: 'Build', caption: 'The team builds the change.', status: 'Building', tone: 'accent' },\n    { at: 'ship', label: 'Ship', caption: 'It ships behind a flag.', status: 'Live', tone: 'positive' },\n    { at: 'learn', label: 'Learn', caption: 'Usage decides the next change.', lines: ['3 of 5 used it'] },\n  ],\n};\n// content.mdx\n<Figure wide caption=\"…\"><Cycle client:visible {...loop} /></Figure>"
+    },
+    {
+      "name": "CodeBlock",
+      "import": "import CodeBlock from '@kern/kit/CodeBlock.astro';",
+      "use": "Framed, highlighted code with a file name, marked lines and an optional margin note. For shell commands use file=\"terminal\" lang=\"sh\". For code with nothing to point at and no file name, a plain fenced block is enough. It has a copy button. The marked lines light up shortly after the block scrolls into view.",
+      "avoid": "Lines over about 70 characters, or 38 if the code must read without sideways scrolling on a phone (kern check warns with layout/code-clipped and says how many fit); more than about 20 lines: show the part that matters.",
+      "props": {
+        "code": "string, required: a template literal. MDX removes the indentation of the `code={` line from every line, so indent the whole sample by the same amount as the `code=` line (two spaces in the example); the block removes that shared indentation again. Escape backticks and ${ with a backslash.",
+        "lang": "string, default 'ts': the highlighter language",
+        "file": "string: file name in the frame head",
+        "langLabel": "string: language name at the right of the head",
+        "mark": "number[]: 1-based lines to highlight",
+        "noteLine": "number: line the note points at (default: first marked line)",
+        "noteLabel": "string: label above the note, default 'Line N'. Set it when a phrase reads better, e.g. 'Why this line'",
+        "slot note": "<p slot=\"note\">…</p>: a margin note about the marked line",
+        "copyLabel": "string, default 'Copy code': the copy button's name, for a page that is not in English"
+      },
+      "example": "<CodeBlock\n  file=\"edge.ts\"\n  langLabel=\"TypeScript\"\n  mark={[2]}\n  code={`\n  const hit = await edge.get(key(req))\n  if (hit && !hit.stale) {\n    return hit.res\n  }\n  `}\n>\n  <p slot=\"note\">A stale copy counts as a miss here.</p>\n</CodeBlock>"
+    },
+    {
+      "name": "Stats",
+      "import": "import Stats from '@kern/kit/Stats.astro';",
+      "use": "Two to four headline numbers in a row. The first time they scroll into view the numbers rise into place one after another; with reduced motion they are simply there.",
+      "avoid": "Values over about 7 characters (kern check reports layout/spill): keep the number and its unit in `value` and put comparisons ('of 700') in the label or prose. Numbers the prose never mentions.",
+      "props": {
+        "items": "{ value: string, label: string }[], required"
+      },
+      "example": "<Stats items={[{ value: '71%', label: 'Answered at the edge' }, { value: '4 ms', label: 'Median, edge hit' }]} />"
+    },
+    {
+      "name": "RankBars",
+      "import": "import RankBars from '@kern/kit/RankBars.astro';",
+      "use": "A ranked comparison of three to eight items as horizontal bars, largest first. Also works as measured-against-limit bars: give each value as a percentage of its limit and put the raw figures in `count`. The first time it scrolls into view the bars grow from the axis in rank order and their values follow; with reduced motion they are simply drawn.",
+      "avoid": "Change over time (not built yet; use a table). A tone on a row unless that row means something different, such as errors.",
+      "props": {
+        "rows": "{ label, value: number, count?: string, tone?: 'accent' | 'positive' | 'caution' | 'negative' }[], required",
+        "label": "string: 'Fig. 2 — …'",
+        "caption": "string: what the bar and the count measure",
+        "unit": "string, default '%'",
+        "max": "number, default 100: the value of a full bar"
+      },
+      "example": "<RankBars label=\"Fig. 2 — Where requests are answered\" rows={[{ label: 'Edge cache', value: 71, count: '8.4M' }, { label: 'Error', value: 2, count: '0.2M', tone: 'negative' }]} />"
+    },
+    {
+      "name": "Table",
+      "import": "(none: write a Markdown table)",
+      "use": "Not a component: a plain Markdown table. For exact values across two or more attributes. Right-align number columns with `---:`; they are set in the mono.",
+      "avoid": "More than four columns, or cells over about 20 characters: on a phone they wrap word by word (kern check warns with layout/table-wrap).",
+      "props": {},
+      "example": "| Layer      | Time to live | Median |\n| ---------- | -----------: | -----: |\n| Edge cache |         60 s |   4 ms |"
+    },
+    {
+      "name": "Callout",
+      "import": "import Callout from '@kern/kit/Callout.astro';",
+      "use": "Something the reader must not miss. `note` (default) is quiet; the other tones are tinted.",
+      "avoid": "More than two in a section; ordinary points that belong in the prose.",
+      "props": {
+        "tone": "'note' | 'info' | 'positive' | 'caution' | 'negative', default 'note'",
+        "label": "string: replaces the default label (Note, Info, Good, Caution, Warning). One or two words"
+      },
+      "example": "<Callout tone=\"caution\">Never cache a response that depends on who is signed in.</Callout>"
+    },
+    {
+      "name": "Steps",
+      "import": "import Steps from '@kern/kit/Steps.astro';",
+      "use": "A procedure or plan as large numbered steps. Wrap a Markdown ordered list; start each item with a bold lead-in. Leave blank lines inside the tags.",
+      "props": {},
+      "example": "<Steps>\n\n1. **Serve stale while you refresh.** Answer from the old copy.\n2. **Collapse duplicate misses.** Send one request to the origin.\n\n</Steps>"
+    },
+    {
+      "name": "PullQuote",
+      "import": "import PullQuote from '@kern/kit/PullQuote.astro';",
+      "use": "One sentence worth remembering, set large.",
+      "avoid": "Quotes over about 25 words.",
+      "props": {
+        "cite": "string: who said it or where it is from"
+      },
+      "example": "<PullQuote cite=\"From the design notes\">A cache is a promise that yesterday's answer is still good enough today.</PullQuote>"
+    },
+    {
+      "name": "Status",
+      "import": "import Status from '@kern/kit/Status.astro';\nimport StatusEntry from '@kern/kit/StatusEntry.astro';",
+      "use": "A dated list of what shipped, what is under way and what is planned; newest first, with work still to come at the top. Dates sit in the margin on wide screens. StatusEntry is documented here.",
+      "props": {
+        "StatusEntry date": "string, required: short, e.g. 'Dec 27'. For work without a date use 'Now', 'Next' or 'Later'",
+        "StatusEntry title": "string, required",
+        "StatusEntry state": "string, required: 'Shipped', 'In progress', 'Planned', …",
+        "StatusEntry tone": "'positive' | 'caution' | 'negative' | 'info'"
+      },
+      "example": "<Status>\n  <StatusEntry date=\"Dec 27\" state=\"Shipped\" tone=\"positive\" title=\"Stale-while-refresh at the edge\">\n    Live for all pages since Tuesday.\n  </StatusEntry>\n</Status>"
+    }
+  ]
+}

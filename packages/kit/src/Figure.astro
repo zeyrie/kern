@@ -1,0 +1,14 @@
+---
+interface Props {
+  label?: string;
+  caption?: string;
+  wide?: boolean;
+}
+const { label, caption, wide = false } = Astro.props;
+---
+
+<figure class:list={['kern-figure', { 'kern-wide': wide }]}>
+  {label && <p class="kern-tag">{label}</p>}
+  <slot />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

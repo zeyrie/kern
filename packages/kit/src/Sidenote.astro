@@ -1,0 +1,10 @@
+---
+// Use inline, at the point in the sentence the note belongs to. Sits in the margin on wide
+// screens and folds into the text on narrow ones.
+interface Props {
+  n: number | string;
+}
+const { n } = Astro.props;
+---
+
+<sup class="kern-noteref">{n}</sup><span class="kern-sidenote" role="note"><span class="kern-tag">Note {n}</span><slot /></span>

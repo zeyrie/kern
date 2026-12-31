@@ -1,0 +1,73 @@
+---
+title: __TITLE__
+kicker: Report
+dek: The headline finding in one sentence, with its number.
+meta: __DATE__
+contents:
+  - { id: summary, label: Summary }
+  - { id: findings, label: Findings }
+  - { id: status, label: Status }
+---
+
+import Section from '@kern/kit/Section.astro';
+import Stats from '@kern/kit/Stats.astro';
+import RankBars from '@kern/kit/RankBars.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Status from '@kern/kit/Status.astro';
+import StatusEntry from '@kern/kit/StatusEntry.astro';
+
+{/* A report leads with the result. Numbers first, then the breakdown, then what is happening
+    next. Keep every `contents` id in step with a <Section id>. */}
+
+<Section id="summary" n={1} title="Summary">
+
+State the result and the period it covers.
+
+<Stats
+  items={[
+    { value: '0%', label: 'First measure' },
+    { value: '0', label: 'Second measure' },
+    { value: '0', label: 'Third measure' },
+  ]}
+/>
+
+</Section>
+
+<Section id="findings" n={2} title="Findings">
+
+Say what the breakdown shows before showing it.
+
+<RankBars
+  label="Fig. 1 — What is being compared, and when"
+  caption="What the bar measures. What the number on the right is."
+  rows={[
+    { label: 'First', value: 60, count: '600' },
+    { label: 'Second', value: 30, count: '300' },
+    { label: 'Third', value: 10, count: '100' },
+  ]}
+/>
+
+| Item   | Before | After |
+| ------ | -----: | ----: |
+| First  |      0 |     0 |
+| Second |      0 |     0 |
+
+<Callout>How the numbers were counted, if a reader could misread them.</Callout>
+
+</Section>
+
+<Section id="status" n={3} title="Status">
+
+<Status>
+  <StatusEntry date="Jan 1" state="Shipped" tone="positive" title="What was done">
+    One or two sentences on the effect.
+  </StatusEntry>
+  <StatusEntry date="Jan 8" state="In progress" tone="caution" title="What is under way">
+    Where it stands and what is left.
+  </StatusEntry>
+  <StatusEntry date="Jan 15" state="Planned" tone="info" title="What comes next">
+    When it starts.
+  </StatusEntry>
+</Status>
+
+</Section>

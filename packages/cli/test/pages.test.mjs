@@ -1,0 +1,328 @@
+// End to end: start projects in folders outside the repository, build them, look at them in a
+// browser. Slow (about 20 s a project) and needs a browser (`kern doctor` says whether there is one).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { cleanup, example, folder, kernIn, project, root } from './helpers.mjs';
+
+const content = (dir) => path.join(dir, 'src/content.mdx');
+const rulesOf = (r) => [...new Set(r.issues.map((i) => i.rule))].sort();
+after(cleanup);
+
+test('the example page passes the full check, kit included', () => {
+  const r = kernIn(example, 'check', '--kit', '--json');
+  const j = r.json();
+  assert.deepEqual(j.issues, []);
+  assert.equal(r.code, 0);
+  assert.deepEqual(j.ran, ['tokens', 'lint', 'build', 'browser', 'budget']);
+  // 4 steps at 2 widths, and whole-page shots for 4 variants.
+  assert.equal(j.shots.filter((s) => s.includes('/scene-1-step-')).length, 8);
+  for (const v of ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark']) assert.ok(j.shots.some((s) => s.includes(`/${v}-01.jpg`)), v);
+  for (const s of j.shots) assert.ok(fs.statSync(path.join(example, s)).size > 2000, s);
+  assert.equal(j.looked, true);
+});
+
+for (const format of ['essay', 'explainer', 'report', 'guide']) {
+  test(`starter: ${format} builds clean in a folder of its own, and is not done until its starter text is replaced`, () => {
+    const dir = project(`starter-${format}`, '--format', format, '--title', 'A title: with “quotes” & a colon');
+    const draft = kernIn(dir, 'check', '--draft', '--json');
+    assert.deepEqual(draft.json().issues, []);
+    assert.equal(draft.code, 0);
+    const html = fs.readFileSync(path.join(dir, 'dist/index.html'), 'utf8');
+    assert.match(html, /<h1[^>]*>A title: with “quotes” &amp; a colon<\/h1>/);
+    assert.equal(html.includes('astro-island'), format === 'explainer', 'only pages with a Scene ship an island');
+    assert.ok(!fs.existsSync(path.join(dir, 'package.json')), 'nothing was installed in the project');
+
+    const strict = kernIn(dir, 'check', '--no-browser', '--json');
+    assert.equal(strict.code, 1);
+    assert.deepEqual(rulesOf(strict.json()), ['content/placeholder']);
+  });
+}
+
+test('no browser: the page is built and weighed, the check says nobody looked, and it is not an error', () => {
+  const dir = project('unseen', '--format', 'essay');
+  const none = { KERN_BROWSERS: path.join(dir, 'no-browsers'), KERN_BROWSER: path.join(dir, 'no-browser') };
+  const saved = { ...process.env };
+  Object.assign(process.env, none);
+  try {
+    const r = kernIn(dir, 'check', '--draft', '--json');
+    assert.equal(r.code, 0);
+    const j = r.json();
+    assert.equal(j.looked, false);
+    assert.deepEqual(rulesOf(j), ['browser/none']);
+    assert.equal(j.issues[0].severity, 'warning');
+    assert.match(j.issues[0].fix, /Chrome.*kern setup/);
+    assert.deepEqual(j.ran, ['tokens', 'lint', 'build', 'budget']);
+    assert.match(kernIn(dir, 'check', '--draft').out, /NOT A FULL CHECK/);
+    const shot = kernIn(dir, 'shot', '--no-build');
+    assert.equal(shot.code, 1);
+    assert.match(shot.err, /no browser/);
+  } finally {
+    for (const key of Object.keys(none)) saved[key] === undefined ? delete process.env[key] : (process.env[key] = saved[key]);
+  }
+});
+
+test('a project with its own route keeps it: Kern adds none', () => {
+  const dir = project('own-route', '--format', 'essay');
+  fs.mkdirSync(path.join(dir, 'src/pages'));
+  fs.writeFileSync(path.join(dir, 'src/pages/[...lang].astro'), fs.readFileSync(path.join(root, 'packages/kit/src/route.astro'), 'utf8').replace('<Content />', '<p id="ours">Our shell.</p>\n  <Content />'));
+  assert.equal(kernIn(dir, 'build').code, 0);
+  assert.match(fs.readFileSync(path.join(dir, 'dist/index.html'), 'utf8'), /<p id="ours">Our shell\.<\/p>/);
+});
+
+test('a broken page: every kind of problem is reported, with a place and a fix', () => {
+  const dir = project('broken', '--format', 'essay');
+  fs.appendFileSync(
+    content(dir),
+    [
+      '',
+      '<p style="color: #ff0000; font-size: 9px; font-family: Arial">Off-token text.</p>',
+      '',
+      '<div style="width: 1800px">Too wide.</div>',
+      '',
+      '[A dead link](#nowhere) and an image: <img src="/missing.png" />',
+      '',
+      '# A second title',
+      '',
+    ].join('\n'),
+  );
+  const r = kernIn(dir, 'check', '--draft', '--json');
+  assert.equal(r.code, 1);
+  const j = r.json();
+  const rules = rulesOf(j);
+  for (const rule of ['tokens/color', 'tokens/type', 'tokens/font', 'layout/overflow', 'content/anchor', 'content/title', 'content/image-alt', 'runtime/request', 'a11y/color-contrast', 'type/small']) {
+    assert.ok(rules.includes(rule), `expected ${rule}; got ${rules.join(', ')}`);
+  }
+  assert.ok(!rules.includes('runtime/console'), 'a failed request is reported once');
+  for (const i of j.issues) assert.ok(i.fix, `${i.rule} has no fix`);
+  const colour = j.issues.find((i) => i.rule === 'tokens/color');
+  assert.equal(colour.file, 'src/content.mdx');
+  assert.equal(colour.severity, 'warning', 'a page may style itself: literals are advice there');
+  assert.ok(colour.line > 10);
+  assert.match(j.issues.find((i) => i.rule === 'layout/overflow').where, /Too wide/);
+});
+
+test('a page that does not compile: one build error, and the browser is not run', () => {
+  const dir = project('nobuild', '--format', 'essay');
+  fs.appendFileSync(content(dir), '\n<Callout>never closed\n');
+  const r = kernIn(dir, 'check', '--draft', '--json');
+  assert.equal(r.code, 1);
+  const j = r.json();
+  assert.deepEqual(rulesOf(j), ['build']);
+  assert.deepEqual(j.ran, ['tokens', 'lint', 'build']);
+});
+
+test('sidenotes that collide in the margin, and a Scene that is not hydrated', () => {
+  const dir = project('layout', '--format', 'explainer');
+  const file = content(dir);
+  const long = 'This note runs long enough to take several lines in the margin so that the next one cannot fit below it. '.repeat(2);
+  let text = fs.readFileSync(file, 'utf8').replace('<Scene client:visible', '<Scene');
+  text = text.replace('Say what the thing is', `One.<Sidenote n={1}>${long}</Sidenote> Two.<Sidenote n={2}>${long}</Sidenote>\n\n<Figure wide caption="A wide figure right under the notes."><p>Wide.</p></Figure>\n\nSay what the thing is`);
+  fs.writeFileSync(file, text);
+  const j = kernIn(dir, 'check', '--draft', '--json').json();
+  const rules = rulesOf(j);
+  assert.ok(rules.includes('layout/overlap'), rules.join(', '));
+  assert.ok(rules.includes('scene/steps'), rules.join(', '));
+});
+
+test('content that does not fit: a long stat, a wide table, long code, long Scene text', () => {
+  const dir = project('fit', '--format', 'explainer');
+  const file = content(dir);
+  let text = fs.readFileSync(file, 'utf8');
+  text = text.replace("value: '0%'", "value: '618 KB, of 700'").replace('const answer = await ask(question)', `const answer = await ask(${'question, '.repeat(14)}last)`);
+  text += '\n| Step | Work done in this step | State | Commit | Owner | Notes on it |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Kit v0 and the real page | Done and shipped | 47621d1 | Somebody | Nothing to add here |\n';
+  fs.writeFileSync(file, text);
+  const scenes = path.join(dir, 'src/scenes.ts');
+  fs.writeFileSync(scenes, fs.readFileSync(scenes, 'utf8').replace("lines: ['GET /thing']", "lines: ['GET /a/very/long/path/that/cannot/fit/in/a/panel']").replace("packet: '200'", "packet: 'a very long packet name'"));
+  const j = kernIn(dir, 'check', '--draft', '--json').json();
+  const rules = rulesOf(j);
+  for (const rule of ['layout/spill', 'layout/table-wrap', 'layout/code-clipped', 'scene/fit']) assert.ok(rules.includes(rule), `expected ${rule}; got ${rules.join(', ')}`);
+  const fit = j.issues.filter((i) => i.rule === 'scene/fit').map((i) => i.message).join(' ');
+  assert.match(fit, /wider than its panel/);
+  assert.match(fit, /packet/);
+  assert.match(j.issues.find((i) => i.rule === 'layout/spill').where, /618 KB, of 700/);
+  // Browser issues are traced back to the line in the page's source.
+  const spill = j.issues.find((i) => i.rule === 'layout/spill');
+  assert.equal(spill.file, 'src/content.mdx');
+  assert.match(fs.readFileSync(file, 'utf8').split('\n')[spill.line - 1], /618 KB, of 700/);
+  assert.equal(j.budget.js, 200000);
+});
+
+test('the page that shows every effect still passes', () => {
+  const r = kernIn(path.join(root, 'pages/trace-effects'), 'check', '--no-shots', '--json');
+  assert.deepEqual(r.json().issues, []);
+});
+
+test('fenced code takes the theme colours, and the preview starts and stops in the background', async () => {
+  const dir = project('fence', '--format', 'essay');
+  fs.appendFileSync(content(dir), '\n```sh\nkern check\n```\n');
+  assert.equal(kernIn(dir, 'build').code, 0);
+  const html = fs.readFileSync(path.join(dir, 'dist/index.html'), 'utf8');
+  assert.match(html, /<pre class="astro-code css-variables"/);
+  assert.doesNotMatch(html, /github-dark/);
+
+  const started = kernIn(dir, 'dev', '--json');
+  assert.equal(started.code, 0, started.err || started.out);
+  const { url } = started.json();
+  try {
+    const page = await fetch(url);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<h1/);
+  } finally {
+    assert.equal(kernIn(dir, 'dev', '--stop', '--json').json().stopped, true);
+  }
+  await assert.rejects(fetch(url));
+});
+
+test('serve: builds and serves the built folder until stopped', async () => {
+  const child = spawn('node', [path.join(root, 'kern'), 'serve', '--port', '4470'], { cwd: example });
+  try {
+    const line = await new Promise((resolve, reject) => {
+      child.stdout.on('data', (d) => /http:\/\/localhost:\d+\//.test(String(d)) && resolve(String(d)));
+      child.on('exit', (code) => reject(new Error(`serve exited with ${code}`)));
+    });
+    const url = line.match(/http:\/\/localhost:\d+\//)[0];
+    const page = await fetch(url);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    const css = html.match(/href="(\.\/_astro\/[^"]+\.css)"/)[1];
+    assert.equal((await fetch(new URL(css, url))).status, 200);
+    assert.equal((await fetch(new URL('nope.html', url))).status, 404);
+  } finally {
+    child.kill();
+  }
+});
+
+test('Trace: every step can be reached, and a line that is too long is reported', () => {
+  const dir = project('trace', '--format', 'essay');
+  const src = path.join(dir, 'src');
+  const trace = (line) => `import type { TraceProps } from '@kern/kit/trace/Trace.tsx';
+export const session: TraceProps = {
+  title: 'Fig. 1 — A test',
+  main: { title: 'Terminal', steps: [
+    { label: 'You', lines: ['Do the thing.'] },
+    { label: 'Run', kind: 'run', lines: [{ text: '${line}', to: 'file' }], result: 'done', tone: 'positive' },
+  ] },
+  side: { title: 'Touched', items: [{ id: 'file', name: 'out.txt' }] },
+};
+`;
+  fs.writeFileSync(path.join(src, 'scenes.ts'), trace('./run --now'));
+  fs.appendFileSync(content(dir), "\nimport Figure from '@kern/kit/Figure.astro';\nimport Trace from '@kern/kit/trace/Trace.tsx';\nimport { session } from './scenes.ts';\n\n<Figure wide caption=\"A trace.\"><Trace client:visible={{ rootMargin: '800px' }} {...session} /></Figure>\n");
+  const ok = kernIn(dir, 'check', '--draft', '--json').json();
+  assert.deepEqual(ok.issues, []);
+  // 2 steps at 2 widths.
+  assert.equal(ok.shots.filter((s) => s.includes('/scene-1-step-')).length, 4);
+  const html = fs.readFileSync(path.join(dir, 'dist/index.html'), 'utf8');
+  assert.match(html, /out\.txt/, 'the still, before any script runs, is the finished trace');
+
+  fs.writeFileSync(path.join(src, 'scenes.ts'), trace(`./run ${'--a-very-long-flag '.repeat(6)}`));
+  const long = kernIn(dir, 'check', '--draft', '--no-shots', '--json').json();
+  assert.ok(long.issues.some((i) => i.rule === 'scene/fit' && /wider than its panel/.test(i.message)), JSON.stringify(long.issues.map((i) => i.rule)));
+});
+
+test('serve: a saved change rebuilds the page and tells the browser to reload', async () => {
+  const dir = project('watch', '--format', 'essay');
+  const child = spawn('node', [path.join(root, 'kern'), 'serve', '--port', '4480'], { cwd: dir });
+  try {
+    const line = await new Promise((resolve, reject) => {
+      child.stdout.on('data', (d) => /http:\/\/localhost:\d+\//.test(String(d)) && resolve(String(d)));
+      child.on('exit', (code) => reject(new Error(`serve exited with ${code}`)));
+    });
+    const url = line.match(/http:\/\/localhost:\d+\//)[0];
+    assert.match(await (await fetch(url)).text(), /__kern\/live/, 'the served page listens for reloads');
+    const dist = path.join(dir, 'dist/index.html');
+    assert.doesNotMatch(fs.readFileSync(dist, 'utf8'), /__kern/, 'the built file is left as built');
+
+    // What a browser tab does: hold the connection open and wait for a message.
+    const live = await fetch(new URL('__kern/live', url));
+    const reader = live.body.getReader();
+    const reloaded = (async () => {
+      for (let text = ''; ; ) {
+        const { value, done } = await reader.read();
+        if (done) return false;
+        text += new TextDecoder().decode(value);
+        if (text.includes('data: reload')) return true;
+      }
+    })();
+    fs.appendFileSync(content(dir), '\nA sentence saved while serving.\n');
+    assert.equal(await reloaded, true);
+    assert.match(await (await fetch(url)).text(), /A sentence saved while serving/);
+
+    // A change that does not build: the address shows the error and where it is.
+    const waitFor = async (status) => {
+      for (let i = 0; i < 100; i++) {
+        const r = await fetch(url);
+        if (r.status === status) return r.text();
+        await new Promise((done) => setTimeout(done, 200));
+      }
+      throw new Error(`never answered ${status}`);
+    };
+    const good = fs.readFileSync(content(dir), 'utf8');
+    fs.appendFileSync(content(dir), '\n<Broken\n');
+    const error = await waitFor(500);
+    assert.match(error, /Build failed/);
+    assert.match(error, /content\.mdx:\d+/);
+    assert.match(error, /class="hit"/, 'the failing line is shown');
+    assert.match(error, /__kern\/live/, 'the error page reloads too');
+    fs.writeFileSync(content(dir), good);
+    assert.match(await waitFor(200), /A sentence saved while serving/);
+    await reader.cancel();
+  } finally {
+    child.kill();
+  }
+});
+
+test('languages: content.<code>.mdx is built to its own folder, linked both ways, and checked', () => {
+  const dir = project('lang', '--format', 'essay', '--title', 'One page');
+  const english = fs.readFileSync(content(dir), 'utf8');
+  const german = english.replace(/^title: .*$/m, 'title: "Eine Seite"').replace(/^---\n/, '---\nui: { contents: Inhalt, language: Sprache }\n');
+  fs.writeFileSync(content(dir).replace('content.mdx', 'content.de.mdx'), german);
+
+  const result = kernIn(dir, 'check', '--draft', '--json').json();
+  assert.deepEqual(result.issues, []);
+  assert.ok(result.shots.some((s) => s.includes('/de-desktop-light-01')), 'the other language is looked at too');
+
+  const dist = path.join(dir, 'dist');
+  const main = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const de = fs.readFileSync(path.join(dist, 'de/index.html'), 'utf8');
+  assert.match(main, /<html lang="en"/);
+  assert.match(de, /<html lang="de"/);
+  assert.match(de, /<title>Eine Seite<\/title>/);
+  // Each links to the other with an address relative to itself, and finds the shared files.
+  assert.match(main, /<a href="\.\/de\/"[^>]*hreflang="de"/);
+  assert.match(de, /<a href="\.\.\/"[^>]*hreflang="en"/);
+  assert.match(de, /href="\.\.\/_astro\/[^"]+\.css"/);
+  assert.match(de, /Deutsch/);
+  assert.match(de, /aria-label="Sprache: Deutsch"/);
+});
+
+test('one language: no language menu', () => {
+  kernIn(example, 'build');
+  const html = fs.readFileSync(path.join(example, 'dist/index.html'), 'utf8');
+  assert.match(html, /data-kern-mode/);
+  assert.doesNotMatch(html, /<details class="kern-topbar-menu"/);
+});
+
+test('build: fonts are cut to the page\'s characters and still load; shot photographs a state', async () => {
+  const built = kernIn(example, 'build', '--json').json();
+  assert.ok(built.saved.fonts.files > 0);
+  assert.ok(built.saved.fonts.after < built.saved.fonts.before * 0.6, JSON.stringify(built.saved.fonts));
+  // Every cut file is still a WOFF2 font.
+  const assets = path.join(example, 'dist/_astro');
+  for (const f of fs.readdirSync(assets).filter((f) => f.endsWith('.woff2'))) assert.equal(fs.readFileSync(path.join(assets, f)).subarray(0, 4).toString(), 'wOF2', f);
+
+  const out = path.join(example, '.kern/shot/test.png');
+  const r = kernIn(example, 'shot', '--no-build', '--at', '[data-kern-steps]', '--play', '--wait', '600', '--out', out, '--json');
+  assert.equal(r.code, 0, r.err || r.out);
+  const j = r.json();
+  assert.deepEqual(j.errors, []);
+  assert.ok(j.width > 300 && j.height > 100);
+  assert.ok(fs.statSync(out).size > 5000);
+  fs.rmSync(out);
+
+  const missing = kernIn(example, 'shot', '--no-build', '--at', '.not-there');
+  assert.equal(missing.code, 1);
+  assert.match(missing.err, /Nothing on the page matches/);
+});
