@@ -20,7 +20,7 @@ import CodeBlock from '@kern/kit/CodeBlock.astro';
 import Callout from '@kern/kit/Callout.astro';
 import Steps from '@kern/kit/Steps.astro';
 
-<Section id="need" n={1} title="What you need">
+<Section id="need" n={1} title="What you need" dek="Three things, one of them optional.">
 
 - A Mac with [Homebrew](https://brew.sh).
 - An AI coding agent: OpenCode, Claude Code, Codex or Cursor.
@@ -30,7 +30,7 @@ You do not need to install Node, clone a repository or write code.
 
 </Section>
 
-<Section id="install" n={2} title="Install">
+<Section id="install" n={2} title="Install" dek="One command, then a look at what works on your machine.">
 
 <CodeBlock
   file="terminal"
@@ -42,7 +42,7 @@ You do not need to install Node, clone a repository or write code.
   `}
 />
 
-Homebrew installs Node with it, which Kern runs on. The second command prints the version when the install worked.
+Homebrew installs Node with it, which Kern runs on, and ends by printing the few commands on this page. The second command prints the version when the install worked. `man kern` is the full manual.
 
 Then ask Kern what it can do on this machine:
 
@@ -59,7 +59,7 @@ Each line says `ready` or `BLOCKED`, and every blocked line names the command th
 
 </Section>
 
-<Section id="browser" n={3} title="Give Kern a browser">
+<Section id="browser" n={3} title="Give Kern a browser" dek="So that Kern can look at your page, not only build it.">
 
 Kern checks a page by looking at it: on a desktop and a phone, in light and dark. If `kern doctor` shows "Looking at pages" as blocked, install Chrome, or let Kern download a browser for itself:
 
@@ -76,7 +76,7 @@ Kern checks a page by looking at it: on a desktop and a phone, in light and dark
 
 </Section>
 
-<Section id="project" n={4} title="Start a project">
+<Section id="project" n={4} title="Start a project" dek="A folder, a format, and your material.">
 
 One project is one page, in a folder of its own.
 
@@ -105,7 +105,7 @@ Then put what the page should say into the folder: notes, a document, data, a dr
 
 </Section>
 
-<Section id="write" n={5} title="Ask your agent for the page">
+<Section id="write" n={5} title="Ask your agent for the page" dek="The agent writes the page; Kern's skill tells it how.">
 
 Open the folder in your agent and ask in plain words:
 
@@ -122,7 +122,7 @@ The agent finds Kern's skill in the folder, writes the page, checks it, looks at
 
 </Section>
 
-<Section id="look" n={6} title="Look and check">
+<Section id="look" n={6} title="Look and check" dek="Watch the page as it is written, then confirm it is done.">
 
 Watch the page while the agent works:
 
@@ -152,7 +152,7 @@ When the agent says it is finished, check the page yourself:
 
 </Section>
 
-<Section id="publish" n={7} title="Publish">
+<Section id="publish" n={7} title="Publish" dek="One folder of static files, for any host.">
 
 <CodeBlock
   file="terminal"
@@ -167,19 +167,20 @@ The finished page is the `dist/` folder: plain static files. Upload it to any ho
 
 </Section>
 
-<Section id="later" n={8} title="Later">
+<Section id="later" n={8} title="Later" dek="Coming back to a page, upgrading Kern, and longer pages.">
 
 <Steps>
 
-1. **Change the page.** Ask the agent again, or edit `src/content.mdx` yourself, then run `kern check`.
-2. **Upgrade Kern.** Run `brew upgrade kern`, then `kern init` in each project to refresh the instructions your agent reads.
-3. **See what a page can hold.** `kern catalog` lists the blocks; `kern catalog Scene` describes one.
+1. **Continue a page.** Open its folder in your agent again and say what to change or add: "Add a section on cache invalidation from notes-2.md." The folder holds everything the agent needs to pick up where it left off. You can also edit `src/content.mdx` yourself, then run `kern check`.
+2. **Upgrade Kern.** Run `brew upgrade kern`, then `kern init` in each project to refresh the instructions your agent reads. Your page is left alone.
+3. **See what a page can hold.** `kern catalog` lists the blocks; `kern catalog Scene` describes one. The agent can also build figures of its own when the kit has none that fits.
+4. **Write a long, detailed page.** Kern's size limits suit most pages. A full reference with dozens of figures may need more, and the agent is allowed to raise a limit in `kern.json` when the content calls for it; it tells you when it does.
 
 </Steps>
 
 </Section>
 
-<Section id="trouble" n={9} title="If something is off">
+<Section id="trouble" n={9} title="If something is off" dek="The four messages you are most likely to meet.">
 
 | You see | Do this |
 |---|---|
