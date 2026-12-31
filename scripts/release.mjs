@@ -56,6 +56,7 @@ try {
   say(`Installed into an empty prefix and made a page with it: check passed${check.looked ? ', looked at in a browser' : ' (no browser here, so it was not looked at)'}.`);
 
   const release = path.join(root, 'packaging');
+  fs.mkdirSync(release, { recursive: true });
   fs.copyFileSync(tarball, path.join(release, packed.filename));
   fs.writeFileSync(
     path.join(release, 'kern.rb'),
