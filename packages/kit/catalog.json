@@ -41,13 +41,14 @@
     {
       "name": "Section",
       "import": "import Section from '@kern/kit/Section.astro';",
-      "use": "A numbered section with an h2. Leave a blank line after the opening tag and before the closing tag so the Markdown inside is parsed.",
+      "use": "A numbered section with an h2: a chapter opener, with a large number in the accent colour on a rule and a large heading. Leave a blank line after the opening tag and before the closing tag so the Markdown inside is parsed.",
       "props": {
         "id": "string, required: the anchor; list it in the front matter `contents`",
         "title": "string, required",
-        "n": "number | string: the section number shown beside the title"
+        "n": "number | string: the section number shown beside the title",
+        "dek": "string: one line under the heading saying what the section covers; worth giving on a long page"
       },
-      "example": "<Section id=\"edge\" n={1} title=\"The edge answers first\">\n\nProse and blocks.\n\n</Section>"
+      "example": "<Section id=\"edge\" n={1} title=\"The edge answers first\" dek=\"Where a request goes before it reaches the origin.\">\n\nProse and blocks.\n\n</Section>"
     },
     {
       "name": "Sidenote",
@@ -262,7 +263,7 @@
     {
       "name": "Table",
       "import": "(none: write a Markdown table)",
-      "use": "Not a component: a plain Markdown table. For exact values across two or more attributes. Right-align number columns with `---:`; they are set in the mono.",
+      "use": "Not a component: a plain Markdown table. For exact values across two or more attributes. The first column names each row and is set apart (tinted, heavier), so put the name there. Right-align number columns with `---:`; they are set in the mono.",
       "avoid": "More than four columns, or cells over about 20 characters: on a phone they wrap word by word (kern check warns with layout/table-wrap).",
       "props": {},
       "example": "| Layer      | Time to live | Median |\n| ---------- | -----------: | -----: |\n| Edge cache |         60 s |   4 ms |"

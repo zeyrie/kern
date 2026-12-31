@@ -1,11 +1,12 @@
 {
   "name": "kern",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turns content into a designed, interactive single web page. AI agents write the page; Kern supplies the theme, the blocks and the checks.",
   "license": "MIT",
   "type": "module",
   "bin": { "kern": "packages/cli/src/cli.mjs" },
-  "files": ["packages/cli/src", "packages/kit/src", "packages/kit/catalog.json", "tokens/dist", "starter", "skill", "README.md", "npm-shrinkwrap.json"],
+  "files": ["packages/cli/src", "packages/kit/src", "packages/kit/catalog.json", "tokens/dist", "starter", "skill", "man", "README.md", "npm-shrinkwrap.json"],
+  "man": "man/kern.1",
   "engines": { "node": ">=22" },
   "packageManager": "pnpm@12.31.0",
   "scripts": {

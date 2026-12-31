@@ -13,6 +13,8 @@ page (an explainer, report, guide or essay) built from a shared kit of blocks an
 - `kern catalog` lists the blocks; `kern catalog <block>` gives one block's props and an example.
 - `kern serve` shows the built page and reloads it on every save. `kern build` writes the deliverable to `dist/`.
 - `kern doctor` says what Kern can and cannot do on this machine, and how to unblock the rest.
+- If the `kern` command is missing, it is installed with Homebrew on macOS: `brew install zeyrie/tap/kern`. After
+  upgrading it (`brew upgrade kern`), run `kern init` here to refresh the skill and this file.
 
 Kern's own files are in `.kern/` (a copy of the kit and the theme tokens, to read, not to edit: it is replaced
 when Kern is upgraded) and `node_modules` (a link to Kern's packages). Neither is committed.

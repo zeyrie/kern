@@ -366,7 +366,8 @@ body::after {
   border-radius: var(--radius-s);
   background: var(--color-surface-sunken);
   font-family: var(--font-mono);
-  font-size: 0.8em;
+  /* A step under the text around it, but never under the smallest size (small text in a table on a phone). */
+  font-size: max(0.8em, var(--text-label));
 }
 
 /* ---- Header ------------------------------------------------------------------------- */
@@ -500,16 +501,15 @@ body::after {
 /* ---- Section ------------------------------------------------------------------------ */
 
 .kern-section {
-  margin-top: var(--space-7);
+  margin-top: var(--space-9);
   scroll-margin-top: calc(var(--kern-bar-height) + var(--space-5));
 }
 
-/* On a wide page a new section gets a pause twice the largest gap inside a section (the one
-   around a figure), and opens across the whole width figures use: its rule and its heading
-   run as wide as the header's. */
+/* A new section is a chapter: a long pause, longest on a wide page, where it also opens across
+   the whole width figures use: its rule and its heading run as wide as the header's. */
 @media (min-width: 82rem) {
   .kern-section {
-    margin-top: var(--space-9);
+    margin-top: var(--space-10);
     /* Its rule crosses the margin column, so it starts below a margin note still hanging from
        the section before. */
     clear: both;
@@ -526,23 +526,48 @@ body::after {
   }
 }
 
-/* The number opens the section: two figures, then a hairline that runs out to the edge of the column. */
+/* The number opens the section: two large figures in the accent colour, then a firm rule that
+   runs out to the edge of the column. (A small grey number on a hairline got lost after a long
+   figure.) */
 .kern-section-no {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-secondary);
+  gap: var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  line-height: 1;
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  text-transform: none;
+  color: var(--color-accent-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .kern-section-no::after {
   content: '';
   flex: 1;
-  border-top: var(--stroke-hairline) solid var(--color-line-rule);
+  border-top: var(--stroke-rule) solid var(--color-line-strong);
 }
 
+/* Under a number the heading is a step larger: the two together are the opener. */
 .kern-section > .kern-section-no + h2 {
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+}
+
+/* The line under the heading: what the section covers (Section's `dek`). */
+.kern-section > .kern-section-dek {
+  margin-top: var(--space-3);
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+  color: var(--color-text-secondary);
+  text-align: left;
+  hyphens: manual;
+}
+
+.kern-section > .kern-section-dek + * {
+  margin-top: var(--space-6);
 }
 
 .kern-section > h2 + * {
@@ -1012,24 +1037,34 @@ body::after {
   white-space: nowrap;
 }
 
-/* On narrow screens the first column gives way so the numbers stay on one line. */
+/* The first column names each row, so it is set apart: the head's tint, a firmer rule after it
+   and a heavier weight. On narrow screens it gives way so the numbers stay on one line. */
 .kern-article td:first-child {
+  background: color-mix(in oklab, var(--color-text-primary) 4%, var(--color-surface-canvas));
+  border-right: var(--stroke-hairline) solid var(--color-line-strong);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+  font-weight: 600;
+  color: var(--color-text-primary);
 }
 
-/* A phone has no room to spare: the outer cells sit on the table's edges. */
+.kern-article th:first-child {
+  border-right: var(--stroke-hairline) solid var(--color-line-strong);
+}
+
+/* A phone has no room to spare: the last cells sit on the table's edge. The first column is
+   tinted, so it keeps a small inset, and a width that leaves the values theirs. */
 @media (max-width: 82rem) {
   .kern-article :is(th, td):first-child {
-    padding-left: 0;
+    padding-left: var(--space-2);
   }
 
   .kern-article :is(th, td):last-child {
     padding-right: 0;
   }
 
-  .kern-article th:first-child {
-    padding-left: var(--space-1);
+  .kern-article td:first-child {
+    width: 28%;
   }
 }
 

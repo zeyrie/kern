@@ -39,7 +39,9 @@ const HELP = `kern — a designed, interactive web page from your content
   Exit codes: 0 ok, 1 the check found errors or the command failed, 2 wrong usage.
 
   Writing a page: kern init → edit src/content.mdx → kern check → look at the screenshots it lists
-  (.kern/shots) → fix → check again.`;
+  (.kern/shots) → fix → check again.
+  Your agent does that: open the folder in it and ask for the page. More: man kern
+  Agents: after kern init, read .agents/skills/kern/SKILL.md in the project before writing anything.`;
 
 const { values: flags, positionals, tokens } = parseArgs({
   allowPositionals: true,

@@ -28,6 +28,12 @@ dist/              the built page, the deliverable
 missing; each blocked line names the command that unblocks it. Tell the user what it says rather than installing
 things for them.
 
+Kern itself is installed with Homebrew, on macOS: `brew install zeyrie/tap/kern` (Node comes with it). If the
+`kern` command is not found, say so and give the user that command; do not install it without being asked. After
+`brew upgrade kern`, run `kern init` in the project once: it refreshes this skill and the project's `AGENTS.md` to
+the installed Kern's, and leaves the page alone. For the user to watch the page while you work, tell them to run
+`kern serve` in the folder: it prints an address and reloads the page on every save, until Ctrl-C.
+
 ## The loop
 
 1. **Read the source** and decide what the page is for: who reads it and what they should know or do afterwards.
@@ -110,7 +116,7 @@ Start from the prose. Add a block only where it carries something prose can't:
 | a catalogue the reader will look things up in: many items with kinds, tags, sources and cross-references | `UnitGrid` with `layout="map"`, `filters`, `search` and `related` |
 | two to four numbers that are the point | `Stats` |
 | a ranking or share of a whole | `RankBars` |
-| exact values across several attributes | a Markdown table |
+| exact values across several attributes | a Markdown table; its first column names each row and is set apart |
 | code where one line matters | `CodeBlock` with `mark` and a `note` |
 | code with nothing to point at | a fenced code block |
 | a procedure or plan | `Steps` around an ordered list |
@@ -204,6 +210,8 @@ a reader may see it before the script loads.
   what the reader gets. The `kicker` is the kind of page, optionally with a reading time; `meta` is date and source.
 - Lead with the point. Short paragraphs (two to five sentences). Plain words; define a term the first time.
 - Section titles are statements or plain labels ("The edge answers first"), not teasers.
+- On a long page give each section a `dek`: one line under its heading saying what it covers
+  (`<Section … dek="Where a request goes before it reaches the origin.">`).
 - Keep `contents` in the front matter in step with the sections: every entry's `id` is a `<Section id>`. Leave
   `contents: []` for a page without a rail.
 - Keep facts from the source exact: numbers, names, dates, code. Don't invent data to fill a block; drop the block.

@@ -1,0 +1,193 @@
+---
+title: "Install Kern and make your first page"
+kicker: Guide
+dek: From an empty Mac to a published page. You bring the content and an AI coding agent; Kern brings the theme, the blocks and the checks.
+meta: macOS with Homebrew
+contents:
+  - { id: need, label: What you need }
+  - { id: install, label: Install }
+  - { id: browser, label: A browser }
+  - { id: project, label: Start a project }
+  - { id: write, label: Ask for the page }
+  - { id: look, label: Look and check }
+  - { id: publish, label: Publish }
+  - { id: later, label: Later }
+  - { id: trouble, label: If something is off }
+---
+
+import Section from '@kern/kit/Section.astro';
+import CodeBlock from '@kern/kit/CodeBlock.astro';
+import Callout from '@kern/kit/Callout.astro';
+import Steps from '@kern/kit/Steps.astro';
+
+<Section id="need" n={1} title="What you need">
+
+- A Mac with [Homebrew](https://brew.sh).
+- An AI coding agent: OpenCode, Claude Code, Codex or Cursor.
+- Optional: Chrome, Chromium, Edge or Brave. Kern uses one to look at your page. If you have none, Kern can download its own in step 3.
+
+You do not need to install Node, clone a repository or write code.
+
+</Section>
+
+<Section id="install" n={2} title="Install">
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  brew install zeyrie/tap/kern
+  kern --version
+  `}
+/>
+
+Homebrew installs Node with it, which Kern runs on. The second command prints the version when the install worked.
+
+Then ask Kern what it can do on this machine:
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  kern doctor
+  `}
+/>
+
+Each line says `ready` or `BLOCKED`, and every blocked line names the command that unblocks it. Building pages is ready straight after the install.
+
+</Section>
+
+<Section id="browser" n={3} title="Give Kern a browser">
+
+Kern checks a page by looking at it: on a desktop and a phone, in light and dark. If `kern doctor` shows "Looking at pages" as blocked, install Chrome, or let Kern download a browser for itself:
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  kern setup
+  `}
+/>
+
+<Callout tone="info">You can skip this step. Pages still build, but every check ends with "NOT A FULL CHECK", because nobody looked at the page.</Callout>
+
+</Section>
+
+<Section id="project" n={4} title="Start a project">
+
+One project is one page, in a folder of its own.
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  mkdir cache-notes && cd cache-notes
+  kern init --format explainer
+  `}
+/>
+
+Pick the format that fits what you are writing:
+
+| Format | For |
+|---|---|
+| `explainer` | How something works, with figures that play |
+| `report` | Findings, numbers, status |
+| `guide` | Steps to follow, like this page |
+| `essay` | An argument in prose |
+
+`init` writes a starter page, titled after the folder, and the instructions your agent reads. Nothing else is installed.
+
+Then put what the page should say into the folder: notes, a document, data, a draft. Any file name works; `notes.md` is fine.
+
+</Section>
+
+<Section id="write" n={5} title="Ask your agent for the page">
+
+Open the folder in your agent and ask in plain words:
+
+> Turn notes.md into this page.
+
+The agent finds Kern's skill in the folder, writes the page, checks it, looks at the screenshots and fixes what reads badly. `init` puts the skill where each agent looks for it:
+
+| Agent | Reads the skill from |
+|---|---|
+| OpenCode | `.agents/skills/` |
+| Codex | `.agents/skills/` |
+| Cursor | `.agents/skills/` |
+| Claude Code | `.claude/skills/` |
+
+</Section>
+
+<Section id="look" n={6} title="Look and check">
+
+Watch the page while the agent works:
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  kern serve
+  `}
+/>
+
+Open the address it prints. The page reloads on every save; stop it with Ctrl-C.
+
+When the agent says it is finished, check the page yourself:
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  kern check
+  `}
+/>
+
+<Callout tone="caution">A page is done when the check passes and you have looked at the screenshots it lists, in `.kern/shots/`. A passing check alone is not enough.</Callout>
+
+</Section>
+
+<Section id="publish" n={7} title="Publish">
+
+<CodeBlock
+  file="terminal"
+  lang="sh"
+  langLabel="Shell"
+  code={`
+  kern build
+  `}
+/>
+
+The finished page is the `dist/` folder: plain static files. Upload it to any host, at the root of a domain or in a sub-folder.
+
+</Section>
+
+<Section id="later" n={8} title="Later">
+
+<Steps>
+
+1. **Change the page.** Ask the agent again, or edit `src/content.mdx` yourself, then run `kern check`.
+2. **Upgrade Kern.** Run `brew upgrade kern`, then `kern init` in each project to refresh the instructions your agent reads.
+3. **See what a page can hold.** `kern catalog` lists the blocks; `kern catalog Scene` describes one.
+
+</Steps>
+
+</Section>
+
+<Section id="trouble" n={9} title="If something is off">
+
+| You see | Do this |
+|---|---|
+| `not a Kern project` | Run it in the project folder. |
+| `NOT A FULL CHECK` | Give Kern a browser: step 3. |
+| Skill is blocked | Run `kern init`. |
+| Agent ignores Kern | Say: "Read AGENTS.md first." |
+
+`kern doctor` is the first thing to run when anything else goes wrong: it names what is blocked and the command that fixes it. `man kern` and `kern --help` list every command.
+
+</Section>

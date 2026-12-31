@@ -17,6 +17,16 @@ test('help: no arguments, --help and help all print usage and exit 0; --version 
   assert.equal(kern('--version').out.trim(), JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version);
 });
 
+test('the man page names every command the help does', () => {
+  const man = fs.readFileSync(path.join(root, 'man/kern.1'), 'utf8');
+  const commands = [...kern('--help').out.matchAll(/^  kern ([a-z]+)/gm)].map((m) => m[1]);
+  assert.ok(commands.length >= 10);
+  for (const c of new Set(commands)) assert.match(man, new RegExp(`^\\.(B|BR) ${c}\\b`, 'm'), `man page lacks "${c}"`);
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.man, 'man/kern.1');
+  assert.ok(pkg.files.includes('man'));
+});
+
 test('an unknown command exits 2 and shows usage', () => {
   const r = kern('frobnicate');
   assert.equal(r.code, 2);
