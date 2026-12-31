@@ -173,7 +173,7 @@ function inspect({ mobile, reduced }) {
       return range.getBoundingClientRect().right;
     }));
     const over = Math.round(right - el.getBoundingClientRect().right);
-    if (over > 1) out.push({ rule: 'layout/spill', severity: 'error', message: `Text runs ${over}px past the edge of its box${mobile ? ' on the phone' : ''} and may cover what is next to it.`, where: name(el), fix: 'Shorten it. A Stats value holds about 7 characters; put the unit or the comparison in the label or the prose.' });
+    if (over > 1) out.push({ rule: 'layout/spill', severity: 'error', message: `Text runs ${over}px past the edge of its box${mobile ? ' on the phone' : ''} and may cover what is next to it.`, where: name(el), fix: 'Shorten it, or give it a wider box. In Stats a value holds about 7 characters (put the unit or the comparison in the label). In a Sequence on a phone an actor name holds about 8 characters and a message label about 10.' });
   }
 
   const tiny = new Set();
@@ -305,21 +305,29 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
         const scenes = page.locator('[data-kern-steps]');
         for (let s = 0; s < (await scenes.count()); s++) {
           const scene = scenes.nth(s);
+          // What the page's author called it: the messages name the figure by its kind.
+          const kind = await scene.evaluate((el) => (el.classList.contains('kern-seq') ? 'Sequence' : el.classList.contains('kern-scene') ? 'Scene' : el.className.includes('trace') ? 'Trace' : 'Figure'));
+          const called = `${kind} (playable figure ${s + 1} on the page)`;
           const buttons = scene.locator('[data-kern-step]');
           const count = await buttons.count();
-          if (!(await scene.locator('[data-kern-play]').count())) add({ rule: 'scene/play', severity: 'error', message: `Scene ${s + 1} has no play control.`, fix: 'Use the kit <Scene> or <Trace> component rather than a copy of its markup.' }, v.id);
+          if (!(await scene.locator('[data-kern-play]').count())) add({ rule: 'scene/play', severity: 'error', message: `${called} has no play control.`, fix: 'Use the kit <Scene> or <Trace> component rather than a copy of its markup.' }, v.id);
           for (let b = 0; b < count; b++) {
-            await buttons.nth(b).click();
+            // A figure with one variant keeps its button for the keyboard but out of sight, where a
+            // pointer cannot reach it: press it as the keyboard would.
+            await buttons.nth(b).click({ timeout: 4000 }).catch(() => buttons.nth(b).evaluate((el) => el.click()));
             await settle(page);
             if ((await buttons.nth(b).getAttribute('aria-current')) !== 'step') {
-              add({ rule: 'scene/steps', severity: 'error', message: `Scene ${s + 1}: pressing step ${b + 1} did not select it.`, fix: 'It must be hydrated: <Scene client:visible …> or <Trace client:visible={{ rootMargin: "800px" }} …>.' }, v.id);
+              add({ rule: 'scene/steps', severity: 'error', message: `${called}: pressing step ${b + 1} did not select it.`, fix: 'It must be hydrated: <Scene client:visible …> or <Trace client:visible={{ rootMargin: "800px" }} …>.' }, v.id);
             }
             for (const problem of await scene.evaluate(sceneFit)) {
-              add({ rule: 'scene/fit', severity: 'error', message: `Scene ${s + 1}, step ${b + 1}${v.width < 720 ? ' on the phone' : ''}: ${problem}`, fix: 'Shorten it. Scene: panel lines to about 22 characters, statuses to one or two words, packets to about 6 characters. Trace: see the line lengths in ./kern catalog Trace.' }, v.id);
+              add({ rule: 'scene/fit', severity: 'error', message: `${called}, step ${b + 1}${v.width < 720 ? ' on the phone' : ''}: ${problem}`, fix: 'Shorten it. Sequence: on a phone four actors leave each about 8 characters and a message label about 10, so use short names ("R", ".com") and say the rest in the source lines. Scene: panel lines to about 22 characters, statuses to one or two words, packets to about 6 characters. Trace: see the line lengths in ./kern catalog Trace.' }, v.id);
             }
             if (shots) {
               const file = path.join(outDir, `${lang ? `${lang}-` : ''}scene-${s + 1}-step-${b + 1}-${variant.id.split('-')[0]}.jpg`);
+              // Without the page bar, which would sit over the top of a figure taller than the window.
+              await page.evaluate(() => document.documentElement.setAttribute('data-kern-capture', ''));
               await scene.screenshot({ path: file, type: 'jpeg', quality: 85 });
+              await page.evaluate(() => document.documentElement.removeAttribute('data-kern-capture'));
               saved.push(rel(file));
             }
           }

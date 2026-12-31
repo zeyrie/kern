@@ -298,7 +298,7 @@ the finished figure, which is also what a reader sees without motion.
 
 ## The page bar, and more than one language
 
-Every page has a bar at the top: light or dark, sound (only when the page has a Trace), and a language menu (only
+Every page has a bar at the top: light or dark, sound (only when the page has a figure that plays: a Trace, Scene, Sequence or Cycle), and a language menu (only
 when the page is in more than one language). You do not write it.
 
 A page is in one language unless asked otherwise. To add one:
@@ -338,6 +338,20 @@ says what its cells hold ("script.snapshot"). Keep the code the same in every st
 
 Keep panel lines under about 22 characters (about 44 in a `wide` panel); they are monospaced and do not wrap. Then look at every
 `scene-*-step-*` screenshot, desktop and mobile: each must make sense alone.
+
+## Figures on a phone, and labels
+
+Two things the catalog's examples do not show, and that cost a round of fixes when missed:
+
+- **A Sequence gets narrow.** With four actors on a phone, an actor name has room for about 8 characters and a
+  message label for about 10. Name actors shortly ("R", "root", ".com", "ns1") and put the full wording in the
+  source lines on the left, which have the room. Three actors or fewer are comfortable.
+- **A Scene's link label is a tag, not a sentence.** Keep the `label` on a link to about 5 characters ("GET",
+  "304", "4 ms"). A longer one runs over the panels beside it on a desktop, and the check does not always catch
+  it: look at the scene screenshots. Timings and explanations go in the panel lines or the step's caption.
+
+`kern check` writes its screenshots as `.jpg` in `.kern/shots/`; `kern shot` writes one `.png` in `.kern/shot/`.
+`kern check --no-shots` still prints every issue, without rewriting the screenshots.
 
 ## What to look for in the screenshots
 

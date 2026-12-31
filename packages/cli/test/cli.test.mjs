@@ -27,6 +27,14 @@ test('the man page names every command the help does', () => {
   assert.ok(pkg.files.includes('man'));
 });
 
+test('the guide for agents names only commands and formats that exist', () => {
+  const guide = fs.readFileSync(path.join(root, 'AGENT-GUIDE.md'), 'utf8');
+  const commands = new Set([...kern('--help').out.matchAll(/^  kern ([a-z]+)/gm)].map((m) => m[1]));
+  for (const [, c] of guide.matchAll(/`kern ([a-z]+)/g)) assert.ok(commands.has(c), `the guide names "kern ${c}", which is not a command`);
+  assert.match(guide, /--format <explainer\|report\|guide\|essay>/);
+  assert.match(guide, /\.agents\/skills\/kern\/SKILL\.md/);
+});
+
 test('an unknown command exits 2 and shows usage', () => {
   const r = kern('frobnicate');
   assert.equal(r.code, 2);

@@ -463,7 +463,12 @@ export async function check(given, { kit = false, browser = true, shots = true, 
     } else {
       looked = true;
       ran.push('browser');
-      const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) });
+      // The checks drive a real browser; if they break off, say so as a result, not as a stack trace.
+      const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) }).catch((error) => ({
+        issues: [{ rule: 'check/broke', severity: 'error', message: `The browser checks broke off before they finished: ${String(error.message ?? error).split('\n')[0].slice(0, 300)}`, fix: 'This is a fault in Kern\'s check, not necessarily in the page. Run kern check --no-browser to see lint and build results, and kern shot to look at the page. If one figure or block triggers it, try the page without it to find which, and report it: https://github.com/zeyrie/kern/issues' }],
+        shots: [],
+        loaded: undefined,
+      }));
       issues.push(...result.issues);
       saved = result.shots;
       loaded = result.loaded;

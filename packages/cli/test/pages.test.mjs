@@ -220,6 +220,41 @@ test('serve: builds and serves the built folder until stopped', async () => {
   }
 });
 
+test('Sequence: one variant is checked like several, and a name too long for the phone names the figure', () => {
+  const dir = project('sequence', '--format', 'essay');
+  const seq = (actor) => `import type { SequenceProps } from '@kern/kit/sequence/Sequence.tsx';
+export const walk: SequenceProps = {
+  title: 'Fig. 1 — A test',
+  file: 'walk.txt',
+  actors: [{ id: 'r', label: '${actor}' }, { id: 'root', label: 'root' }, { id: 'tld', label: '.com' }, { id: 'ns', label: 'ns1' }],
+  variants: [
+    {
+      label: 'Cold',
+      status: 'Three hops',
+      source: [{ text: 'R → root: where?', sends: 0 }, { text: 'root → R: ask .com', sends: 1 }],
+      messages: [{ from: 'r', to: 'root', label: 'where?' }, { from: 'root', to: 'r', label: 'ask .com' }],
+      checks: [{ text: 'answered?', verdict: 'Yes', tone: 'positive' }],
+      summary: 'done',
+    },
+  ],
+};
+`;
+  fs.writeFileSync(path.join(dir, 'src/scenes.ts'), seq('R'));
+  fs.appendFileSync(content(dir), "\nimport Figure from '@kern/kit/Figure.astro';\nimport Sequence from '@kern/kit/sequence/Sequence.tsx';\nimport { walk } from './scenes.ts';\n\n<Figure wide caption=\"A walk.\"><Sequence client:visible {...walk} /></Figure>\n");
+  // One variant has no visible tab to press; the check used to break off here.
+  const ok = kernIn(dir, 'check', '--draft', '--no-shots', '--json');
+  assert.deepEqual(ok.json().issues, []);
+  assert.equal(ok.code, 0);
+
+  fs.writeFileSync(path.join(dir, 'src/scenes.ts'), seq('the recursive resolver'));
+  const long = kernIn(dir, 'check', '--draft', '--no-shots', '--json').json();
+  const messages = long.issues.map((i) => `${i.message} ${i.fix}`).join(' ');
+  assert.ok(long.issues.length > 0);
+  assert.ok(!long.issues.some((i) => i.rule === 'check/broke'), messages);
+  assert.match(messages, /Sequence/, 'the figure is called what the author called it');
+  assert.match(messages, /actor name holds about 8 characters|four actors leave each about 8 characters/);
+});
+
 test('Trace: every step can be reached, and a line that is too long is reported', () => {
   const dir = project('trace', '--format', 'essay');
   const src = path.join(dir, 'src');

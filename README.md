@@ -4,6 +4,33 @@ Kern turns content (notes, a document, data, a draft) into a designed, interacti
 explainer, a report, a guide or an essay, with figures that play, sidenotes, stats and code. An AI agent writes
 the page; Kern supplies the theme, a kit of blocks, and checks that look at the result in a browser.
 
+## The quick way: hand it to your agent
+
+Paste this to your AI coding agent (OpenCode, Claude Code, Codex, Cursor), in the folder that has your notes:
+
+> Read https://raw.githubusercontent.com/zeyrie/kern/main/AGENT-GUIDE.md and follow it to make a page from notes.md.
+
+[AGENT-GUIDE.md](AGENT-GUIDE.md) takes an agent from a machine that may not have Kern to a finished page. It asks
+you before installing anything.
+
+### If you are an AI agent
+
+Follow [AGENT-GUIDE.md](AGENT-GUIDE.md). In short:
+
+1. Run `kern --version`. If the command is not found, Kern is not installed: give the user
+   `brew install zeyrie/tap/kern` (macOS with Homebrew) and run it only if they say so. Then run `kern doctor`.
+2. A folder with a `kern.json` is an existing project: go to step 4. Otherwise make a new folder for the page and
+   run `kern init --format <explainer|report|guide|essay> --title "…"` in it.
+3. `init` writes the starter page (`src/content.mdx`), a skill and an `AGENTS.md`. It installs nothing.
+4. **Read `.agents/skills/kern/SKILL.md` before writing anything** (the same file is in `.claude/skills/kern/`).
+   It is the full manual. `kern catalog` lists the blocks a page can use.
+5. Write the page, run `kern check`, and look at the screenshots it lists in `.kern/shots/`. Repeat until the
+   check passes as a full check and the page reads well. A page nobody has looked at is not done.
+6. The finished page is `dist/`. Report where it is; do not publish it unless asked.
+
+To continue a page later: open its folder, read `AGENTS.md` and the skill again, read `src/content.mdx` as it
+stands, then the same loop.
+
 ## Install
 
 ```
@@ -28,19 +55,6 @@ Cursor and ask for the page:
 The agent writes the content, then runs `kern check`, looks at the screenshots and fixes what reads badly. The
 finished page is the `dist/` folder: static files that can be uploaded to any host.
 
-## If you are an AI agent
-
-Asked to make a page with Kern on a machine that may not have it? Do this, in order:
-
-1. Run `kern --version`. If the command is not found, Kern is not installed: give the user
-   `brew install zeyrie/tap/kern` (macOS with Homebrew) and install it only if they ask you to.
-2. In an empty folder for the page, run `kern init --format <essay|explainer|report|guide> --title "…"`.
-3. Read `.agents/skills/kern/SKILL.md`, which `init` has just written (the same file is in `.claude/skills/kern/`).
-   It is the full guide to writing the page; follow it from there.
-4. Run `kern doctor` if any command says something is missing: each blocked line names what unblocks it.
-
-A step-by-step guide for people is in `pages/getting-started`.
-
 ## Commands
 
 | Command | What it does |
@@ -53,7 +67,7 @@ A step-by-step guide for people is in `pages/getting-started`.
 | `kern catalog [block]` | The blocks, or one block's props and an example. |
 | `kern doctor` | What Kern can do on this machine, and what unblocks the rest. |
 
-`kern --help` lists the rest.
+`kern --help` and `man kern` list the rest. A step-by-step guide for people is in `pages/getting-started`.
 
 ## Nothing is installed up front
 
