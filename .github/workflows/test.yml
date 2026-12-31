@@ -1,0 +1,23 @@
+# Every push and pull request: the fast tests, then the end-to-end ones in a real browser.
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    # Only the public repository; the private workshop runs its tests locally.
+    if: github.repository == 'zeyrie/kern'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes pnpm@12.31.0 install --frozen-lockfile
+      - run: node tokens/build.mjs
+      - run: ./kern setup
+      - run: ./kern doctor
+      - run: npx --yes pnpm@12.31.0 test
+      - run: npx --yes pnpm@12.31.0 test:pages

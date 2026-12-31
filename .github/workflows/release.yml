@@ -1,0 +1,51 @@
+# A tag vX.Y.Z makes a release: test, pack, prove the tarball by installing it into an empty prefix,
+# attach it to a GitHub release, and point the Homebrew formula at it.
+#
+# The last step needs the secret TAP_TOKEN: a fine-grained token with "Contents: read and write" on
+# zeyrie/homebrew-tap only. Without it the release is still made and the formula is printed in the log.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'zeyrie/kern'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag is the version in package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npx --yes pnpm@12.31.0 install --frozen-lockfile
+      - run: node tokens/build.mjs
+      - run: ./kern setup
+      - run: npx --yes pnpm@12.31.0 test
+      - run: npx --yes pnpm@12.31.0 test:pages
+      - name: Pack, and install the tarball into an empty prefix
+        run: node scripts/release.mjs
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packaging/*.tgz --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Formula
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::No TAP_TOKEN secret: copy this formula to Formula/kern.rb in zeyrie/homebrew-tap by hand."
+            cat packaging/kern.rb
+            exit 0
+          fi
+          git clone --quiet "https://x-access-token:${TAP_TOKEN}@github.com/zeyrie/homebrew-tap.git" tap
+          cp packaging/kern.rb tap/Formula/kern.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/kern.rb
+          git commit --quiet -m "kern ${GITHUB_REF_NAME#v}"
+          git push --quiet origin HEAD

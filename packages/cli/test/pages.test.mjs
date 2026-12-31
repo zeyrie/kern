@@ -64,6 +64,31 @@ test('no browser: the page is built and weighed, the check says nobody looked, a
   }
 });
 
+test('size limits are set by the project: a detailed page raises them in kern.json', () => {
+  const dir = project('heavy', '--format', 'essay');
+  const mark = path.join(dir, 'kern.json');
+  const set = (budget) => fs.writeFileSync(mark, JSON.stringify({ kern: 1, theme: 'relay', format: 'essay', ...(budget && { budget }) }));
+  // A limit under what the page weighs: the check fails, names where the limit came from and how to raise it.
+  set({ html: 1 });
+  const tight = kernIn(dir, 'check', '--draft', '--no-browser', '--json');
+  assert.equal(tight.code, 1);
+  const issue = tight.json().issues.find((i) => i.rule === 'budget/html');
+  assert.match(issue.message, /the budget is 1 KB \(set in kern\.json\)/);
+  assert.match(issue.fix, /raise the limit in kern\.json: "budget": \{ "html": <KB> \}/);
+  // Raised past it: the same page passes, and the result says which limit was used.
+  set({ html: 500 });
+  const loose = kernIn(dir, 'check', '--draft', '--no-browser', '--json');
+  assert.equal(loose.code, 0);
+  assert.equal(loose.json().budget.html, 500000);
+  assert.equal(loose.json().budget.js, 200000, 'the others keep Kern\'s');
+  // A limit Kern does not know is an error with a fix, not silently ignored.
+  set({ fonts: 10 });
+  const wrong = kernIn(dir, 'check', '--draft', '--no-browser');
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.err, /"fonts": 10 is not a limit Kern knows/);
+  assert.match(wrong.err, /js, css, html, firstView, page/);
+});
+
 test('a project with its own route keeps it: Kern adds none', () => {
   const dir = project('own-route', '--format', 'essay');
   fs.mkdirSync(path.join(dir, 'src/pages'));

@@ -101,7 +101,7 @@ function showIssues(r) {
   if (r.sizes) {
     const kb = (n) => (n == null ? 'n/a' : `${Math.round(n / 1000)} KB`);
     const of = (k) => `${kb(r.sizes[k])} of ${kb(r.budget[k])}`;
-    lines.push(`Size against budget (as sent): JS ${of('js')}, CSS ${of('css')}, HTML ${of('html')}; before scrolling ${r.sizes.firstView == null ? 'n/a' : of('firstView')}; whole page ${r.sizes.page == null ? 'n/a' : of('page')}.`);
+    lines.push(`Size against budget (as sent): JS ${of('js')}, CSS ${of('css')}, HTML ${of('html')}; before scrolling ${r.sizes.firstView == null ? 'n/a' : of('firstView')}; whole page ${r.sizes.page == null ? 'n/a' : of('page')}.${r.budgetSet?.length ? ` This project sets its own limit for: ${r.budgetSet.join(', ')} (kern.json).` : ''}`);
   }
   if (r.custom?.length) {
     lines.push(`Beyond the kit (${r.custom.length}): ${r.custom.map((c) => c.name).join(', ')} — this page's own components; say what they are in your report (kern custom).`);

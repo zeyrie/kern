@@ -199,6 +199,22 @@ blocks and your own components alike. Build with them in mind instead of meeting
 - **A fast first view:** what loads before the reader scrolls stays under 600 KB. Load heavy things when they
   come into view (`client:visible`, `loading="lazy"`).
 
+**Size limits fit the page, not the other way round.** The size budgets (JavaScript 200 KB, CSS 40 KB, HTML 80 KB,
+600 KB before scrolling; all as sent) suit most pages, and a page over one is usually carrying something it does not
+need, so first look for that. But a long, detailed page (a full technical reference with dozens of figures and its
+own components) may honestly need more, and cutting content or figures to fit a number makes it worse. Then raise
+the limit for this project in `kern.json`, only as far as the page needs, and say in your report which limit you
+raised and why:
+
+```json
+{ "kern": 1, "theme": "relay", "format": "explainer", "budget": { "js": 320, "html": 140 } }
+```
+
+The keys are `js`, `css`, `html`, `firstView` and `page`, in KB. The same goes for the advice in this skill that is
+given as a number (how many figures, columns, sections or words): it describes a typical page; a detailed one may
+go past it when the content needs it. What does not bend is the list above it: overflow, script errors, reduced
+motion, contrast and `alt` text break the page for a reader however long it is.
+
 Warnings are advice (a value outside the tokens, a long line, small text, a heavy page): read each one and decide.
 
 One thing the check cannot see, so look for it yourself: what the server renders should already make sense, since

@@ -16,6 +16,22 @@ const astro = (dir, args, options) => run('node', [astroBin, ...args, '--config'
 // page appears, so going over is an error. `page` is everything the whole page loads; a long page with many
 // figures may honestly need more, so going over is a warning.
 const BUDGET = { js: 200_000, css: 40_000, html: 80_000, firstView: 600_000, page: 2_000_000 };
+
+/**
+ * The size limits for a project: Kern's, which suit most pages, with any the project sets in its
+ * kern.json ("budget": { "js": 400 }, in KB). A long, detailed page is allowed to be a heavy one.
+ */
+function budgetFor(dir) {
+  const own = settings(dir).budget ?? {};
+  const limits = { ...BUDGET };
+  const raised = [];
+  for (const [kind, kb] of Object.entries(own)) {
+    if (!(kind in BUDGET) || typeof kb !== 'number' || !(kb > 0)) throw new KernError(`"budget" in kern.json: "${kind}": ${JSON.stringify(kb)} is not a limit Kern knows.`, `Use numbers in KB for any of: ${Object.keys(BUDGET).join(', ')}. For example "budget": { "js": 400 }.`);
+    limits[kind] = kb * 1000;
+    raised.push(kind);
+  }
+  return { limits, raised };
+}
 const last = (text, n = 1500) => text.replace(/\x1b\[[0-9;]*m/g, '').trim().slice(-n);
 
 /** Starter text left in a page: lines of content.mdx that are word for word a starter's. */
@@ -291,7 +307,9 @@ function locate(dir, issues) {
   }
 }
 
-function budget(dist, loaded) {
+function budget(dist, loaded, { limits: BUDGET, raised }) {
+  const set = (kind) => (raised.includes(kind) ? ' (set in kern.json)' : '');
+  const raise = (kind) => ` If this page needs to be this heavy (a long, detailed page with many figures), raise the limit in kern.json: "budget": { "${kind}": <KB> }, and say so in your report.`;
   const issues = [];
   const sizes = { js: 0, css: 0, html: 0 };
   const count = (p) => {
@@ -314,7 +332,7 @@ function budget(dist, loaded) {
   const kb = (n) => `${Math.round(n / 1000)} KB`;
   const names = { js: 'JavaScript', css: 'CSS', html: 'HTML' };
   for (const kind of Object.keys(sizes)) {
-    if (sizes[kind] > BUDGET[kind]) issues.push({ rule: `budget/${kind}`, severity: 'error', message: `${names[kind]} is ${kb(sizes[kind])} gzipped; the budget is ${kb(BUDGET[kind])}.`, fix: kind === 'js' ? 'Only blocks that react to the reader should ship JavaScript; do not add client: directives to static blocks or new client libraries.' : 'Remove unused styles or content.' });
+    if (sizes[kind] > BUDGET[kind]) issues.push({ rule: `budget/${kind}`, severity: 'error', message: `${names[kind]} is ${kb(sizes[kind])} gzipped; the budget is ${kb(BUDGET[kind])}${set(kind)}.`, fix: `${kind === 'js' ? 'Only blocks that react to the reader should ship JavaScript; do not add client: directives to static blocks or new client libraries.' : 'Remove unused styles or content.'}${raise(kind)}` });
   }
   const sum = (files) => files?.reduce((total, r) => total + r.bytes, 0);
   const top = (files) => [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((r) => `${r.url} ${kb(r.bytes)}`).join('; ');
@@ -322,12 +340,12 @@ function budget(dist, loaded) {
   const firstView = sum(before);
   const page = sum(loaded);
   if (firstView > BUDGET.firstView) {
-    issues.push({ rule: 'budget/first-view', severity: 'error', message: `Before the reader scrolls, the page loads ${kb(firstView)}; the budget is ${kb(BUDGET.firstView)}.`, where: top(before), fix: 'Load images below the top lazily (loading="lazy"), hydrate figures with client:visible, and drop fonts the page does not use.' });
+    issues.push({ rule: 'budget/first-view', severity: 'error', message: `Before the reader scrolls, the page loads ${kb(firstView)}; the budget is ${kb(BUDGET.firstView)}${set('firstView')}.`, where: top(before), fix: `Load images below the top lazily (loading="lazy"), hydrate figures with client:visible, and drop fonts the page does not use.${raise('firstView')}` });
   }
   if (page > BUDGET.page) {
     issues.push({ rule: 'budget/page', severity: 'warning', message: `The whole page loads ${kb(page)}; pages are usually under ${kb(BUDGET.page)}.`, where: top(loaded), fix: 'Fine if the content needs it. Otherwise shrink the largest images.' });
   }
-  return { issues, sizes: { ...sizes, firstView: firstView ?? null, page: page ?? null }, budget: BUDGET };
+  return { issues, sizes: { ...sizes, firstView: firstView ?? null, page: page ?? null }, budget: BUDGET, raised };
 }
 
 /**
@@ -411,6 +429,7 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   let saved = [];
   let sizes = null;
   let limits = null;
+  let raised = [];
 
   ran.push('tokens');
   const tokens = await buildTokens();
@@ -452,10 +471,11 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   }
   if (built) {
     ran.push('budget');
-    const b = budget(dist, loaded);
+    const b = budget(dist, loaded, budgetFor(dir));
     issues.push(...b.issues);
     sizes = b.sizes;
     limits = b.budget;
+    raised = b.raised;
   }
 
   locate(dir, issues);
@@ -464,5 +484,5 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   const rules = [...issues.reduce((m, i) => m.set(`${i.severity} ${i.rule}`, (m.get(`${i.severity} ${i.rule}`) ?? 0) + 1), new Map())].map(([key, count]) => ({ severity: key.split(' ')[0], rule: key.split(' ')[1], count }));
   fs.mkdirSync(path.join(dir, '.kern'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built, sizes, rules }, null, 2));
-  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, custom: custom(dir) };
+  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir) };
 }
