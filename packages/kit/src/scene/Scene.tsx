@@ -48,10 +48,12 @@ export interface PanelState {
 export interface LinkState {
   /** Text above the link, e.g. "4 ms". */
   label?: string;
-  /** Draw the link in the accent colour. */
+  /** Draw the link as live (the muted ink; links are neutral, the packet carries the colour). */
   active?: boolean;
   /** A packet travelling along the link, e.g. "GET". */
   packet?: string;
+  /** The packet's outcome: 'positive' (e.g. a 200) or 'negative' (a 4xx or 5xx) tints it; default the primary ink. */
+  tone?: 'positive' | 'negative';
   /** The packet travels from the right-hand panel to the left-hand one. */
   reverse?: boolean;
 }
@@ -257,10 +259,10 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
                   )}
                   {link?.packet &&
                     (flowing ? (
-                      <span className="kern-scene-packet" style={{ '--kern-at': at, opacity: clamp(Math.min(raw / 0.12, (1 - raw) / 0.12), 0, 1) } as React.CSSProperties}>{link.packet}</span>
+                      <span className="kern-scene-packet" data-tone={link.tone} style={{ '--kern-at': at, opacity: clamp(Math.min(raw / 0.12, (1 - raw) / 0.12), 0, 1) } as React.CSSProperties}>{link.packet}</span>
                     ) : (
                       // Keyed by step so it settles afresh on every step.
-                      <span className="kern-scene-packet" key={index} data-rest data-reverse={link.reverse || undefined}>
+                      <span className="kern-scene-packet" key={index} data-rest data-reverse={link.reverse || undefined} data-tone={link.tone}>
                         {link.packet}
                       </span>
                     ))}

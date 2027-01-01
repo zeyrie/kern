@@ -41,7 +41,7 @@ export const cacheMiss: SceneProps = {
         edge: { status: 'Receiving', tone: 'accent', lines: [key], meter: stored(4) },
         origin: { status: '200 OK', tone: 'positive', lines: ['render  182 ms', { text: 'cache-control: 60 s', dim: true }] },
       },
-      links: [{ label: '4 ms' }, { label: '182 ms', active: true, packet: '200', reverse: true }],
+      links: [{ label: '4 ms' }, { label: '182 ms', active: true, packet: '200', reverse: true, tone: 'positive' }],
     },
     {
       label: 'Stored at edge',
@@ -51,7 +51,7 @@ export const cacheMiss: SceneProps = {
         edge: { status: 'Stored', tone: 'positive', lines: [key], meter: stored(5) },
         origin: { status: '200 OK', tone: 'positive', lines: ['render  182 ms', { text: 'cache-control: 60 s', dim: true }] },
       },
-      links: [{ label: '4 ms', active: true, packet: '200', reverse: true }, {}],
+      links: [{ label: '4 ms', active: true, packet: '200', reverse: true, tone: 'positive' }, {}],
     },
   ],
 };

@@ -308,8 +308,9 @@
   transition: background-color var(--duration-quick) var(--ease-out);
 }
 
+/* Links are neutral: a live link is drawn in the muted ink, and the packet on it carries the colour (its tone). */
 .kern-scene-link[data-active] {
-  --kern-link: var(--color-accent-line);
+  --kern-link: var(--color-text-muted);
 }
 
 .kern-scene-link::before,
@@ -337,7 +338,7 @@
 /* While a packet travels, the dot it left takes the trail's colour; the other does when it lands. */
 .kern-scene-link:is([data-from='start'], [data-landed])::before,
 .kern-scene-link:is([data-from='end'], [data-landed])::after {
-  background: var(--color-accent-line);
+  background: var(--color-text-muted);
 }
 
 .kern-scene-link-label {
@@ -360,7 +361,10 @@
   translate: -50% -50%;
   padding: 0 var(--space-2);
   border-radius: var(--radius-s);
-  background: var(--color-accent-ink);
+  /* The one bright thing on a neutral link: the primary ink in a faint glow, or its outcome's tone. */
+  --kern-packet: var(--color-text-primary);
+  background: var(--kern-packet);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in oklab, var(--kern-packet) 14%, transparent);
   color: var(--color-surface-canvas);
   font-family: var(--font-mono);
   font-size: var(--text-label);
@@ -372,6 +376,15 @@
   translate: calc(var(--kern-at, 0.5) * -100%) -50%;
 }
 
+/* A reply's outcome, on the packet only: the link stays neutral. */
+.kern-scene-packet[data-tone='positive'] {
+  --kern-packet: var(--color-status-positive);
+}
+
+.kern-scene-packet[data-tone='negative'] {
+  --kern-packet: var(--color-status-negative);
+}
+
 /* The stretch of link the packet has covered. */
 .kern-scene-trail {
   position: absolute;
@@ -380,7 +393,7 @@
   width: calc((var(--kern-b) - var(--kern-a)) * 100%);
   height: 100%;
   /* The same colour as the dots and as a link already travelled: one line, not two. */
-  background: var(--color-accent-line);
+  background: var(--color-text-muted);
 }
 
 /* As a still: the packet settles in the middle of the link, coming from the panel that sends it. */
@@ -466,7 +479,7 @@
 
 /* A link something has travelled stays marked. */
 .kern-scene-link[data-walked] {
-  --kern-link: var(--color-accent-line);
+  --kern-link: var(--color-text-muted);
 }
 
 /* ---- Step strip ---- */
