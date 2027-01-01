@@ -357,6 +357,11 @@ test('catalog covers every component in the kit, and every import it names exist
     }
     assert.ok(b.use && b.example, `${b.name} needs "use" and "example"`);
   }
+  // Every played figure names its marks, so an agent can ask kern shot --seek for one without reading the source.
+  for (const name of ['Trace', 'Scene', 'Sequence', 'Gates', 'Cycle']) {
+    assert.match(blocks.find((b) => b.name === name)?.marks ?? '', /\bstep-N\b/, `${name} needs "marks"`);
+  }
+  assert.match(kern('catalog', 'Scene').out, /^  Marks: step-N .*step-N-send/m);
 });
 
 test('catalog documents every prop Trace, Scene and Preview take for their effects', () => {

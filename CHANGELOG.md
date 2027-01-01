@@ -7,14 +7,38 @@ After upgrading (`brew upgrade kern`), run `kern init` once in each project to r
 
 ## 0.2.0
 
+### Played figures
+
+- **Every played figure has a clock you can check.** The kit's Trace, Scene, Sequence, Gates and Cycle now share
+  one play clock, and each names its moments worth checking (its marks: `step-2-send`, a packet half-way along its
+  link). `kern catalog <block>` lists them. Nothing changes for readers: the figures play, pause, rewind and sound
+  as before.
+- **For a page's own figures:** `usePlayClock({ total, marks, stops, cues })` from `@kern/kit/replay.tsx` gives play
+  and pause, Space and R, the rewind, reduced motion and sound, the same as the kit's figures. Draw everything from
+  `play.t` and name its marks, and `kern check` visits its moments too. The skill shows how ("Beyond the kit").
+
 ### Commands
 
+- **`kern check` checks figures mid-play.** At every mark of every played figure, at desktop and phone width, it
+  runs the overflow, fit and contrast checks and saves a picture (`scene-<k>-at-<mark>-…`). New problems can appear
+  in figures that were fine at rest: text that doesn't fit half-way through a step, a label that wraps while a step
+  runs. They were there for readers all along. `--no-moments` skips this while drafting (not a full check);
+  `--thorough` also checks at 1024 and 1800 px and in dark mode. A check takes longer: a few seconds for a page with
+  one played figure, up to about a minute for one with many.
+- **`kern shot --seek <mark | ms | 50% | all>`** photographs a played figure paused at a moment, exactly as a play
+  would show it; `all` takes one picture per mark.
 - **`kern diff`** compares the pictures of the last check with a saved set, pixel by pixel, and writes a report
   with a before | after | diff picture for each change. Save a set with `kern check --baseline <name>`. The
   previous check is always kept as `previous`, so `kern diff previous` shows what your last edit changed.
   Baselines are kept in the project's `.kern/` (or in `KERN_BASELINES`) and never committed.
 - **`kern check --all`** and **`kern diff --all <name>`** work on every page in the pages folder; the second
-  writes one overview of all of them.
+  writes one overview of all of them. `kern check --all` prints one line per page and exits 1 if any page has an
+  error.
+
+### For pages
+
+- Nothing to change. A page's own played figure without a clock gets the warning `clock/missing` and is checked at
+  rest, as before.
 
 ## 0.1.7
 

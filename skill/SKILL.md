@@ -51,25 +51,32 @@ and `kern shot` can run while it does: they use the page as it built it.
    light and dark, and writes screenshots. Each issue names the rule, the place and a fix. Fix all errors and
    decide on each warning.
 6. **Look at the screenshots** it lists in `.kern/shots/` — at least `desktop-light-*`, one
-   `mobile-*`, and every `scene-*` still. The checks catch broken things, not dull or confusing ones. See "What
+   `mobile-*`, and every `scene-*` still. The `scene-*` pictures include moments inside steps as well
+   (`scene-<k>-at-<mark>-…`, a played figure paused mid-step): look at the ones the check names in an issue, and at
+   a few `-at-` ones of each played figure. The checks catch broken things, not dull or confusing ones. See "What
    to look for".
 7. Repeat 4 to 6 until the check passes and the page reads well. Then report: where the built page is (`dist/`), what you chose and
    why, and anything the content needed that the kit could not do.
 
-`check` photographs the page at rest and each step of a played figure. For anything that needs a pointer or a
-moment in time (a hovered row, a clicked mark, an open menu, a figure half-way through), take the picture yourself
-and look at it:
+`check` photographs the page at rest, each step of a played figure, and the moments it names inside its steps
+(its marks). For anything that needs a pointer or another moment (a hovered row, a clicked mark, an open menu, a
+figure at a time of your choosing), take the picture yourself and look at it:
 
 ```
 kern shot --at '.kern-links' --hover '.kern-links li >> nth=1'
+kern shot --at '.kern-scene' --seek step-2-send
+kern shot --at '.my-figure' --seek all
 kern shot --at '.kern-seq' --play --wait 5000 --dark
 kern shot --at '.my-figure' --click 'text=Expand' --type 'input=cache' --phone
 ```
 
 `--at` is the element to photograph (the window without it, the whole page with `--full`). Steps run in the order
-written: `--play`, `--click`, `--hover`, `--press <key>`, `--type "<selector>=text"`, `--wait <ms>`. It prints the
-file it saved in `.kern/shot/`. Do this for every interactive state of a component you add: the
-checks cannot see a hover that does nothing or a click that freezes the figure.
+written: `--play`, `--click`, `--hover`, `--press <key>`, `--type "<selector>=text"`, `--wait <ms>`, `--seek`. It
+prints the file it saved in `.kern/shot/`. `--seek` moves a played figure to a moment and holds it there, paused,
+exactly as a play would show it: a mark name (`step-2-send`), a time in ms (`1200`), a share of its timeline
+(`50%`), or `all` for one picture per mark; an unknown mark name lists the figure's marks. Do this for every
+interactive state of a component you add: the checks cannot see a hover that does nothing or a click that freezes
+the figure.
 
 If `check` says there is no browser, it has linted, built and weighed the page but nobody has looked at it, and it
 says so: "NOT A FULL CHECK". Tell the user what `kern doctor` says would unblock it (an installed Chrome, Chromium,
@@ -77,8 +84,17 @@ Edge or Brave is enough; `kern setup` downloads Kern's own). Do not call the pag
 drafting, `kern check --no-browser` is a fast lint-and-build pass; the final check must be the full one.
 
 Other switches: `--draft` allows leftover starter text, `--no-shots` skips writing screenshots, `--json` gives every
-issue with its rule, message, fix and, where it can be found, the file and line in your page. To see the page live,
-`kern dev --background` prints its address; stop it with `kern dev --stop`.
+issue with its rule, message, fix and, where it can be found, the file and line in your page. `--no-moments` skips
+the moments inside played figures: faster while drafting, but not a full check. `--thorough` also visits every
+moment at 1024 and 1800 px wide and in dark mode; run it once before you finish a page with played figures. To see
+the page live, `kern dev --background` prints its address; stop it with `kern dev --stop`.
+
+**What did my edit change?** Each `kern check` keeps the pictures of the check before it as the baseline
+`previous`, so `kern diff previous` compares the two, pixel by pixel. It writes a report and one before | after |
+diff picture per change (`.kern/diff/previous/*.png`: open them), and exits 1 if any picture changed. To keep a set
+for longer, save it by name: `kern check --baseline before`, then later `kern diff before`. Use it when you change
+something other parts of the page share (a style, a component used in several places): the report should show only
+the changes you meant.
 
 ## Format
 
@@ -165,6 +181,65 @@ A project can hold anything the content needs:
 - **Animation is welcome**, any number of them. Hydrate an interactive component with `client:visible` so it loads
   when the reader reaches it. Two things the check enforces, because they break the page for some readers: under
   `prefers-reduced-motion` a figure must rest in a complete, readable state, and nothing may overflow the page.
+
+  A figure that **plays over time** is built on the kit's clock: `const play = usePlayClock({ total, marks, stops,
+  cues })` from `@kern/kit/replay.tsx`. Spread `play.rootProps` on its root and `play.stageProps` on what moves, put
+  `play.rw.warp` inside the root, and draw everything from `play.t` (ms). Then play and pause, Space and R, the
+  rewind on replay, reduced motion and sound work as in the kit's figures, and `kern check` can visit its moments.
+  Two rules:
+
+  - **The picture depends only on `play.t`** (and the props, the layout and choices the reader made outside the
+    clock, such as a tab). No `setTimeout`, `Date.now()`, counters moved on each frame or `Math.random()` in what is
+    drawn: a thing's place is `(t - start) / (end - start)`, not a value nudged a little per frame. A CSS transition
+    inside the figure is seen finished; anything that carries meaning mid-way is driven from `t`. Sound goes in
+    `cues`, never in a render. The check seeks some moments twice, from different directions, and warns
+    (`clock/pure`) when the two pictures differ.
+  - **Name the moments worth checking in `marks`**: the moments where the figure draws the most, the widest, or
+    something different (a thing half-way along, the longest label shown, a verdict arriving), usually two or three
+    per step. A mark name is lower-case words joined by dashes, at most 40 characters: `step-2-send` is a moment
+    inside step 2; `step-N` (the end of step N) comes from `stops`; `start` and `end` are reserved. `kern check`
+    visits every mark, runs its overflow, fit and contrast checks there and photographs it.
+
+  A short example, a dot that goes to a server and back:
+
+  ```tsx
+  // A request's round trip as one dot on one line: the kit's Scene needs panels, this page needs only the trip.
+  import { usePlayClock } from '@kern/kit/replay.tsx';
+  import './trip.css';
+
+  const TOTAL = 3000;
+  const seg = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+
+  export default function Trip() {
+    const play = usePlayClock({
+      total: TOTAL,
+      name: 'trip',
+      stops: [1500, TOTAL], // two steps: there, and back
+      marks: { 'step-1-send': 750, 'step-2-back': 2250 },
+      reducedPlay: 'steps', // with reduced motion, Play moves from step end to step end
+    });
+    const x = seg(play.t, 0, 1500) - seg(play.t, 1500, TOTAL); // 0 at the client, 1 at the server
+    return (
+      <div className="trip" {...play.rootProps}>
+        <div className="trip-stage" {...play.stageProps}>
+          <div className="trip-line" />
+          <div className="trip-dot" style={{ left: `calc(${x} * (100% - 12px))` }} />
+          <p className="trip-label">{play.t < 1500 ? 'Request' : 'Response'}</p>
+        </div>
+        {play.rw.warp}
+        <button type="button" data-kern-play onClick={play.toggle}>
+          {play.playing ? 'Pause' : play.finished && !play.idle ? 'Replay' : 'Play'}
+        </button>
+      </div>
+    );
+  }
+  ```
+
+  `trip.css` sets `.trip-stage { position: relative }` and a 12 px `.trip-dot { position: absolute }`, in tokens.
+  The first render is the finished picture (the clock starts at `total`), so the page reads before the script runs;
+  once hydrated the figure waits at 0 under its button. `play` also gives `pause`, `replay`, `hold(ms)`, `idle`,
+  `playing`, `finished` and, with `stops`, `steps.go(k)` for step buttons. The kit's figures are good models to read:
+  `.kern/kit/replay.tsx` (every option is described there), then `.kern/kit/scene/Scene.tsx`.
 - **Icons are Lucide icons, and only those.** Import them from `lucide-react` (`import { Check } from
   'lucide-react'`; search the set at lucide.dev), in `.astro` and `.tsx` alike, and size and colour them with
   tokens. Never a Unicode glyph (✓, →, ⚠), an emoji, another icon set, or a drawn SVG standing in for an icon
@@ -192,7 +267,9 @@ Design is yours; these are not. Each one breaks the page for some reader, so `ke
 blocks and your own components alike. Build with them in mind instead of meeting them at the end:
 
 - **Nothing overflows.** No sideways scroll at 1440 or 390 px; no text spilling out of or clipped by its box; no
-  blocks overlapping. Test your component with its longest real content at phone width.
+  blocks overlapping. This holds at rest and at every named moment of a played figure, and labels in a figure (a
+  tag, a status, a step's label) stay on one line. Test your component with its longest real content at phone
+  width.
 - **No script errors,** no failed requests, nothing logged to the console as an error.
 - **Reduced motion.** With `prefers-reduced-motion` set, every animation and transition is off and the figure
   rests in a complete, readable state: the end of the story, not an empty stage.
@@ -219,6 +296,11 @@ go past it when the content needs it. What does not bend is the list above it: o
 motion, contrast and `alt` text break the page for a reader however long it is.
 
 Warnings are advice (a value outside the tokens, a long line, small text, a heavy page): read each one and decide.
+Three are about played figures of your own. `clock/missing`: a figure has a play button but no clock, so the check
+sees it only at rest; build it on `usePlayClock`. `clock/marks`: a figure has a clock but names no moments (or over
+60 of them); give it the two or three per step worth checking. `clock/pure`: a figure drew the same moment
+differently when the check reached it from another direction, so its picture depends on something besides its
+clock (a timer, a counter, a CSS animation carrying meaning); draw it from `play.t` only.
 
 One thing the check cannot see, so look for it yourself: what the server renders should already make sense, since
 a reader may see it before the script loads.
@@ -296,7 +378,7 @@ Scene, Gates and Cycle share the rewind, the keys and the tip on the play button
 (`RankBars`, `Stats`, `Lanes`, the marked lines of a `CodeBlock`) draw themselves in once, the first time they
 scroll into view. None of this needs anything from the page; a component of your own can join in by putting
 `data-kern-enter` on its root and styling `[data-kern-motion] .yours:not([data-kern-seen])` as its start state
-(and `useRewind` and `useKeys` from `@kern/kit/replay.tsx` for one that plays).
+(and `usePlayClock` from `@kern/kit/replay.tsx` for one that plays: see "Beyond the kit").
 
 Keep lines under about 56 characters (about 44 with `versus`). Use real commands, paths and output from the source;
 when an example is an illustration, say so in the text. Then look at the
@@ -390,4 +472,7 @@ larger than twice its shown width.
 
 - `kern check` exits 0 on a full run: not `--no-browser`, not `--draft`, and not "NOT A FULL CHECK".
 - You have looked at the screenshots and fixed what read badly.
+- Played figures of your own are built on `usePlayClock` with marks, and `kern check --thorough` has run once; fix
+  what it finds in your own figures (report anything it finds in a kit figure).
+- If you changed something other parts of the page use, `kern diff previous` shows only the changes you meant.
 - No starter text remains; nothing in the page is invented.

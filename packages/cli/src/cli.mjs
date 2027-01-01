@@ -214,6 +214,7 @@ function showBlock(b) {
     '',
     `  Use: ${b.use}`,
     ...(b.avoid ? [`  Avoid: ${b.avoid}`] : []),
+    ...(b.marks ? [`  Marks: ${b.marks}`] : []),
     ...(props.length ? ['', '  Props:', ...props.map(([k, v]) => `    ${k}: ${v}`)] : []),
     '',
     '  Example:',

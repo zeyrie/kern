@@ -508,7 +508,7 @@ test('across the pages folder: check --all --baseline, then diff --all', () => {
   fs.rmSync(path.dirname(dj.file), { recursive: true, force: true });
 });
 
-// ---- Moments: played figures seen at each of their marks (PLAN-seek.md §3) ----
+// ---- Moments: played figures seen at each of their marks (PLAN.md, "Moments and baselines") ----
 
 /** Open a built page in the browser as kern check does (with its seek script unless `init` is false), and run `fn`. */
 async function inBrowser(dist, fn, { init = true, query = '' } = {}) {
@@ -564,7 +564,7 @@ test('every kit figure has a clock: the check visits its marks, the steps\' ends
   assert.ok(j.shots.some((s) => /scene-2-at-step-1-send-desktop\.jpg$/.test(s)));
 });
 
-test('kit figures are time-pure, and a played step ends on its still except where PLAN-seek §2.2 says', async () => {
+test('kit figures are time-pure, and a played step ends on its still except where PLAN.md says', async () => {
   const dist = built(figures());
   // Every mark of every figure, reached forwards on one load and backwards on another, draws the same picture, byte
   // for byte (launch() turns partial raster off, see chromium.mjs).
@@ -593,7 +593,7 @@ test('kit figures are time-pure, and a played step ends on its still except wher
   }
 
   // Pressing step N shows the still; seeking step-N shows the played end of step N. They are the same picture,
-  // except the known exceptions (PLAN-seek.md §2.2, the lead's decision to keep them in 0.2.0): Scene's packet fades
+  // except the known exceptions (PLAN.md, "Moments and baselines": the lead's decision to keep them in 0.2.0): Scene's packet fades
   // out as it lands while its still shows it on the link (every step); Sequence's iris is closed at the end of a
   // variant another follows (all but the last); at the end, Cycle marks the last log line done while its still
   // shows it active. The test asserts they still differ, so this list stays true.
