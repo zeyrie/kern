@@ -2,7 +2,24 @@
 
 Kern turns content into elegant, interactive single pages (explainers, reports, guides, stories) from a shared
 design kit. AI agents write the pages; Kern supplies the themes, the block catalog, and the checks that keep the
-output consistent.
+output consistent. See PLAN.md for the design.
+
+## Accounts
+
+- Git identity (local repo config only): **Abilash S <abilash@zeyrie.dev>**
+- GitHub: **zeyrie/kern** (this repository, public) and **zeyrie/homebrew-tap** (the formula). Everything pushed
+  here is public: no private notes, hosts, credentials or other people's material.
+
+## Releasing
+
+1. Bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), run both test suites, commit.
+2. Push `main`, then push the tag `vX.Y.Z`.
+3. GitHub Actions (`.github/workflows/release.yml`) tests, packs, proves the tarball by installing it into an empty
+   prefix, makes the GitHub release and updates `Formula/kern.rb` in zeyrie/homebrew-tap (secret `TAP_TOKEN`,
+   expires Dec 31, 2027; without it the formula is printed in the log to copy by hand). `test.yml` runs both suites
+   on every push.
+
+Ask before pushing: a push here is a publication.
 
 ## Commands
 
@@ -38,6 +55,7 @@ on a folder given as the argument.
 
 ## Conventions
 
+- Plan before building: changes beyond a small fix start from PLAN.md.
 - The kit uses theme tokens only, never hard-coded colours, fonts or spacing (`kern check --kit` fails otherwise).
   Pages are free to design: they may add their own components, styles and animations in their `src/`. Token
   variables are still the easy way to follow the theme and dark mode, so literals in a page are warnings, not errors.

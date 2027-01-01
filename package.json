@@ -1,6 +1,6 @@
 {
   "name": "kern",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Turns content into a designed, interactive single web page. AI agents write the page; Kern supplies the theme, the blocks and the checks.",
   "license": "MIT",
   "type": "module",

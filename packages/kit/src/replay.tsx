@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const BAND = 48; // the filter region's margin above and below the stage: more than half the band's 68 px
 
 export function useRewind(stage: RefObject<HTMLElement | null>, now: MutableRefObject<number>, total: number, seek: (value: number) => void, done: () => void) {
   // Where the band is, 1 at the bottom of the stage; null when not rewinding.
@@ -53,9 +54,11 @@ export function useRewind(stage: RefObject<HTMLElement | null>, now: MutableRefO
   const style: CSSProperties | undefined = on ? { filter: `url(#${id})` } : undefined;
   const warp: ReactNode = on ? (
     <svg className="kern-warp" aria-hidden="true">
-      <filter id={id} x={-24} y={0} width={size.w + 48} height={size.h} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+      {/* The region reaches a band's height past the stage at top and bottom, so the band never touches its edge: where it
+          did (clamped to the top at the end, past the bottom at the start), Safari painted the whole stage blank. */}
+      <filter id={id} x={-24} y={-BAND} width={size.w + 48} height={size.h + 2 * BAND} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
         <feFlood floodColor="rgb(128,128,128)" result="flat" />
-        <feTurbulence type="fractalNoise" baseFrequency="0.011 0.085" numOctaves={2} seed={Math.round(band! * 40)} x={-24} y={Math.max(0, band! * size.h - 34)} width={size.w + 48} height={68} result="noise" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.011 0.085" numOctaves={2} seed={Math.round(band! * 40)} x={-24} y={band! * size.h - 34} width={size.w + 48} height={68} result="noise" />
         <feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" result="solid" />
         <feMerge result="map">
           <feMergeNode in="flat" />
