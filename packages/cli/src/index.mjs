@@ -542,10 +542,10 @@ export async function check(given, { kit = false, browser = true, shots = true, 
     const shotsDir = path.join(dir, '.kern', 'shots');
     const files = fs.existsSync(shotsDir) ? fs.readdirSync(shotsDir).filter((f) => f.endsWith('.jpg')).sort() : [];
     const kitFile = path.join(dir, '.kern', 'kit.stamp');
-    const kit = fs.existsSync(kitFile) ? fs.readFileSync(kitFile, 'utf8') : null;
+    const kitStamp = fs.existsSync(kitFile) ? fs.readFileSync(kitFile, 'utf8') : null;
     shotsManifest = {
       kern: version,
-      kit,
+      kit: kitStamp,
       browser: browserVersion,
       platform: process.platform,
       arch: process.arch,
