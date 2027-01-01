@@ -220,6 +220,63 @@ test('serve: builds and serves the built folder until stopped', async () => {
   }
 });
 
+test('serve and check at once: check uses the page serve built, waits for a rebuild, and builds itself once serve stops', async () => {
+  const dir = project('beside', '--format', 'essay', '--title', 'Beside');
+  const mark = path.join(dir, '.kern', 'serve.json');
+  const index = path.join(dir, 'dist', 'index.html');
+  const child = spawn('node', [path.join(root, 'kern'), 'serve', '--port', '4490'], { cwd: dir });
+  try {
+    await new Promise((resolve, reject) => {
+      child.stdout.on('data', (d) => /http:\/\/localhost:\d+\//.test(String(d)) && resolve());
+      child.on('exit', (code) => reject(new Error(`serve exited with ${code}`)));
+    });
+    const said = JSON.parse(fs.readFileSync(mark, 'utf8'));
+    assert.equal(said.pid, child.pid);
+    assert.equal(said.building, false);
+
+    // build: nothing is written; dist is the file serve wrote.
+    const was = fs.statSync(index).mtimeMs;
+    const b = kernIn(dir, 'build', '--json').json();
+    assert.match(b.served.url, /localhost:4490/);
+    assert.equal(fs.statSync(index).mtimeMs, was, 'build did not build beside serve');
+
+    // check: the same, and it says so; it is still a full check.
+    const c = kernIn(dir, 'check', '--draft', '--json').json();
+    assert.match(c.served, /localhost:4490/);
+    assert.equal(c.looked, true);
+    assert.equal(c.errors, 0, JSON.stringify(c.issues.filter((i) => i.severity === 'error')));
+    assert.equal(fs.statSync(index).mtimeMs, was, 'check did not build beside serve');
+    assert.match(kernIn(dir, 'check', '--draft', '--no-browser').out, /kern serve is running for this page/);
+
+    // A save just before the check: it waits for serve's rebuild and sees the new page, not the old one.
+    const file = content(dir);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^title: .*$/m, 'title: "Changed beside serve"'));
+    const after = kernIn(dir, 'check', '--draft', '--no-browser', '--json').json();
+    assert.ok(after.served);
+    assert.match(fs.readFileSync(index, 'utf8'), /Changed beside serve/, 'the check waited for the rebuild');
+    assert.ok(fs.statSync(index).mtimeMs > was);
+
+    // A page that does not build: check reports serve's error as its own build error.
+    fs.writeFileSync(file, `${fs.readFileSync(file, 'utf8')}\n\n<Nope>\n`);
+    const broken = kernIn(dir, 'check', '--draft', '--no-browser', '--json').json();
+    assert.equal(broken.ok, false);
+    assert.ok(broken.issues.some((i) => i.rule === 'build'), JSON.stringify(broken.issues.map((i) => i.rule)));
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\n\n<Nope>\n', ''));
+    assert.equal(kernIn(dir, 'check', '--draft', '--no-browser', '--json').json().ok, true, 'and passes again once it is fixed');
+  } finally {
+    child.kill();
+    await new Promise((resolve) => child.on('exit', resolve));
+  }
+  // Stopped: the note is gone, and the commands build for themselves again.
+  assert.ok(!fs.existsSync(mark), 'serve took its note back when it stopped');
+  const alone = kernIn(dir, 'build', '--json').json();
+  assert.equal(alone.served, undefined);
+  assert.ok(alone.saved);
+  // A note left by a serve that was killed outright names a dead process, and is ignored.
+  fs.writeFileSync(mark, JSON.stringify({ pid: child.pid, watching: true, building: true, started: Date.now(), root }));
+  assert.ok(kernIn(dir, 'build', '--json').json().saved);
+});
+
 test('Sequence: one variant is checked like several, and a name too long for the phone names the figure', () => {
   const dir = project('sequence', '--format', 'essay');
   const seq = (actor) => `import type { SequenceProps } from '@kern/kit/sequence/Sequence.tsx';

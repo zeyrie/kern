@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, givenDir, kitDir, modulesDir, pagesHome, pagesIn, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
 import { lint } from './lint.mjs';
 import { gallery } from './gallery.mjs';
+import { announce, rebuiltSince, servedBuild, withdraw } from './serving.mjs';
 import { formats, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
 export { KernError, lint, init, migrate, pages, gallery, formats, themes, version };
@@ -87,6 +88,9 @@ export async function buildTokens() {
 /** Tokens, then the page. Returns the path of the built site. */
 export async function build(given) {
   const dir = projectDir(given);
+  // A kern serve running for this page keeps dist up to date: use what it built, and do not build beside it.
+  const served = await servedBuild(dir);
+  if (served) return { page: path.basename(dir), dist: show(path.join(dir, 'dist')), saved: null, served };
   const tokens = await buildTokens();
   if (!tokens.ok) throw new KernError(`Tokens failed to build:\n${last(tokens.output)}`, 'Fix tokens/foundation.json or tokens/themes/*.json.');
   prepare(dir);
@@ -128,8 +132,14 @@ export async function serve(given, { port = 4400, watch = false, onRebuild } = {
   const { errorPage } = await import('./error-page.mjs');
   const dist = path.join(dir, 'dist');
   const failed = (error, files) => errorPage({ output: error.message, fix: error.fix, files, root: dir });
+  // While it watches, it says so in the project, so check, shot and build use its dist instead of
+  // building the same folder beside it.
+  let url;
+  const say = (state) => watch && announce(dir, { watching: true, url, ...state });
   // When watching, a page that does not build yet is still served: as its error, until it is fixed.
   let failure;
+  let started = Date.now();
+  say({ building: true, started });
   await build(dir).catch((error) => {
     if (!watch) throw error;
     failure = error;
@@ -142,23 +152,29 @@ export async function serve(given, { port = 4400, watch = false, onRebuild } = {
   }
   if (!server) throw new KernError(`Ports ${port} to ${port + 19} are all in use.`, 'Pass another with --port.');
   if (failure) server.failure = failed(failure, []);
+  url = `http://localhost:${server.address().port}/`;
+  say({ building: false, started, ok: !failure, error: failure?.message, fix: failure?.fix });
   const watchers = watch ? watchSources(dir, async (files) => {
     const start = Date.now();
+    say({ building: true, started: start });
     try {
       await build(dir);
+      say({ building: false, started: start, ok: true });
       server.reload();
       onRebuild?.({ ok: true, files, ms: Date.now() - start });
     } catch (error) {
+      say({ building: false, started: start, ok: false, error: error.message, fix: error.fix });
       server.reload(failed(error, files));
       onRebuild?.({ ok: false, files, ms: Date.now() - start, error: error.message });
     }
   }) : [];
   const close = () => {
+    withdraw(dir);
     watchers.forEach((w) => w.close());
     server.close();
     server.closeAllConnections();
   };
-  return { page: path.basename(dir), dist: show(dist), url: `http://localhost:${server.address().port}/`, watching: watch, ...(failure && { error: failure.message }), close };
+  return { page: path.basename(dir), dist: show(dist), url, watching: watch, ...(failure && { error: failure.message }), close };
 }
 
 /**
@@ -413,12 +429,16 @@ export async function shot(given, { build: fresh = true, ...options } = {}) {
   const dir = projectDir(given);
   const slug = path.basename(dir);
   const dist = path.join(dir, 'dist');
-  if (fresh) await build(dir);
-  else if (!fs.existsSync(path.join(dist, 'index.html'))) throw new KernError(`${slug} has not been built.`, 'Leave out --no-build.');
+  if (!fresh && !fs.existsSync(path.join(dist, 'index.html'))) throw new KernError(`${slug} has not been built.`, 'Leave out --no-build.');
   const { findBrowser, BROWSER_FIX } = await import('./chromium.mjs');
   if (!(await findBrowser())) throw new KernError('There is no browser to photograph the page with.', BROWSER_FIX);
   const { takeShot } = await import('./shot.mjs');
-  return { page: slug, ...(await takeShot({ dist, outDir: path.join(dir, '.kern', 'shot'), ...options })) };
+  for (let attempt = 1; ; attempt++) {
+    // Built here, or by a kern serve running for the page; if that builds again meanwhile, photograph again.
+    const served = fresh ? (await build(dir)).served : null;
+    const taken = await takeShot({ dist, outDir: path.join(dir, '.kern', 'shot'), ...options });
+    if (!served || attempt === 3 || !rebuiltSince(dir, served.started)) return { page: slug, ...taken, served: served?.url ?? null };
+  }
 }
 
 /**
@@ -447,40 +467,52 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   issues.push(...lint([path.join(dir, 'src'), ...(kit ? [path.join(kitDir, 'src')] : [])]));
   if (!draft) issues.push(...placeholders(dir));
 
+  // From here on the check reads dist. When a kern serve built it and builds it again meanwhile (a
+  // save during the check), what was seen is a mix of two pages: look again.
+  const before = issues.length;
   let built = false;
-  if (tokens.ok) {
-    ran.push('build');
-    try {
-      await build(dir);
-      built = true;
-    } catch (error) {
-      if (!(error instanceof KernError)) throw error;
-      issues.push({ rule: 'build', severity: 'error', message: error.message, fix: error.fix });
-    }
-  }
-
+  let served = null;
   let loaded;
   let looked = false;
-  if (built && browser) {
-    const { browserChecks } = await import('./browser.mjs');
-    const { findBrowser, BROWSER_FIX } = await import('./chromium.mjs');
-    if (!(await findBrowser())) {
-      const { ownBrowserTrouble, OWN_FIX } = await import('./chromium.mjs');
-      const trouble = await ownBrowserTrouble();
-      issues.push({ rule: 'browser/none', severity: 'warning', message: `${trouble ? `Kern's own browser does not start (${trouble})` : 'There is no browser on this machine'}, so the page was built and weighed but not looked at: layout, contrast, figures and screenshots were not checked.`, fix: `${trouble ? OWN_FIX : BROWSER_FIX}. Then check again; a page is not done until it has been looked at.` });
-    } else {
-      looked = true;
-      ran.push('browser');
-      // The checks drive a real browser; if they break off, say so as a result, not as a stack trace.
-      const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) }).catch((error) => ({
-        issues: [{ rule: 'check/broke', severity: 'error', message: `The browser checks broke off before they finished: ${String(error.message ?? error).split('\n')[0].slice(0, 300)}`, fix: 'This is a fault in Kern\'s check, not necessarily in the page. Run kern check --no-browser to see lint and build results, and kern shot to look at the page. If one figure or block triggers it, try the page without it to find which, and report it: https://github.com/zeyrie/kern/issues' }],
-        shots: [],
-        loaded: undefined,
-      }));
-      issues.push(...result.issues);
-      saved = result.shots;
-      loaded = result.loaded;
+  for (let attempt = 1; ; attempt++) {
+    issues.length = before;
+    built = false;
+    looked = false;
+    loaded = undefined;
+    if (tokens.ok) {
+      if (attempt === 1) ran.push('build');
+      try {
+        served = (await build(dir)).served ?? null;
+        built = true;
+      } catch (error) {
+        if (!(error instanceof KernError)) throw error;
+        issues.push({ rule: 'build', severity: 'error', message: error.message, fix: error.fix });
+      }
     }
+
+    if (built && browser) {
+      const { browserChecks } = await import('./browser.mjs');
+      const { findBrowser, BROWSER_FIX } = await import('./chromium.mjs');
+      if (!(await findBrowser())) {
+        const { ownBrowserTrouble, OWN_FIX } = await import('./chromium.mjs');
+        const trouble = await ownBrowserTrouble();
+        issues.push({ rule: 'browser/none', severity: 'warning', message: `${trouble ? `Kern's own browser does not start (${trouble})` : 'There is no browser on this machine'}, so the page was built and weighed but not looked at: layout, contrast, figures and screenshots were not checked.`, fix: `${trouble ? OWN_FIX : BROWSER_FIX}. Then check again; a page is not done until it has been looked at.` });
+      } else {
+        looked = true;
+        if (!ran.includes('browser')) ran.push('browser');
+        // The checks drive a real browser; if they break off, say so as a result, not as a stack trace.
+        const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) }).catch((error) => ({
+          issues: [{ rule: 'check/broke', severity: 'error', message: `The browser checks broke off before they finished: ${String(error.message ?? error).split('\n')[0].slice(0, 300)}`, fix: 'This is a fault in Kern\'s check, not necessarily in the page. Run kern check --no-browser to see lint and build results, and kern shot to look at the page. If one figure or block triggers it, try the page without it to find which, and report it: https://github.com/zeyrie/kern/issues' }],
+          shots: [],
+          loaded: undefined,
+        }));
+        issues.push(...result.issues);
+        saved = result.shots;
+        loaded = result.loaded;
+      }
+    }
+    if (!served || !rebuiltSince(dir, served.started)) break;
+    if (attempt === 3) throw new KernError(`${slug} was rebuilt by kern serve three times during the check, so it could not be checked as one page.`, 'Stop saving while the check runs, and run it again.');
   }
   if (built) {
     ran.push('budget');
@@ -497,5 +529,5 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   const rules = [...issues.reduce((m, i) => m.set(`${i.severity} ${i.rule}`, (m.get(`${i.severity} ${i.rule}`) ?? 0) + 1), new Map())].map(([key, count]) => ({ severity: key.split(' ')[0], rule: key.split(' ')[1], count }));
   fs.mkdirSync(path.join(dir, '.kern'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built, sizes, rules }, null, 2));
-  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir) };
+  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir), served: served?.url ?? null };
 }

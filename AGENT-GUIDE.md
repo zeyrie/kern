@@ -80,7 +80,7 @@ The skill has the detail. The shape of it:
    page; a page nobody has looked at is not done.
 5. Repeat 3 and 4 until the check passes as a full check and the page reads well.
 
-For the user to watch while you work, tell them to run `kern serve` in the project folder: it prints an address
+For the user to watch while you work (you can keep running `kern check` and `kern shot` meanwhile), tell them to run `kern serve` in the project folder: it prints an address
 and reloads the page on every save.
 
 ## 6. Finish

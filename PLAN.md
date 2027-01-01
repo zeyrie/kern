@@ -289,7 +289,9 @@ only be added for an AI client that has no shell.
   languages, and the translation, belong to the page. `kern check` runs every language.
 - **Layout:** the text column is centred on the page and wide elements are centred on it. The contents rail is a
   line for each section at the window's left edge (desktop only), naming a section while the pointer is on its line.
-- Not done: fonts for non-Latin scripts; `kern serve` and `kern check` share `dist`.
+- `kern serve` and `kern check` share `dist`: while serve runs it announces itself in `.kern/serve.json`, and
+  check, shot and build use what it built instead of building beside it.
+- Not done: fonts for non-Latin scripts.
 
 ## 7a. Kern as an installed tool (Dec 31)
 

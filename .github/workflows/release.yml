@@ -25,6 +25,8 @@ jobs:
           node-version: 22
       - name: The tag is the version in package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: The version has release notes in CHANGELOG.md
+        run: node scripts/notes.mjs "$GITHUB_REF_NAME" > notes.md
       - name: The tests for this commit (the Test workflow's run, when there is one)
         id: tested
         env:
@@ -56,7 +58,7 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" packaging/*.tgz --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" packaging/*.tgz --title "$GITHUB_REF_NAME" --notes-file notes.md
       - name: Formula
         env:
           TAP_TOKEN: ${{ secrets.TAP_TOKEN }}

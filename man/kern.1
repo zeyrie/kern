@@ -81,7 +81,12 @@ Build the page to
 .BR serve " [\fIdir\fR] [" \-\-port " \fIn\fR] [" \-\-no\-watch ]
 Build, then serve
 .I dist/
-until Ctrl\-C, rebuilding and reloading on every save.
+until Ctrl\-C, rebuilding and reloading on every save. While it runs,
+.BR check ,
+.B shot
+and
+.B build
+for the same page use the page as it built it, and do not build again.
 .TP
 .BR dev " [\fIdir\fR] [" \-\-background " | " \-\-stop ]
 Live preview. Agents start it with

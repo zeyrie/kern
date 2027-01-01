@@ -12,13 +12,20 @@ output consistent. See PLAN.md for the design.
 
 ## Releasing
 
-1. Bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), run both test suites, commit.
+1. Bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), write the version's release
+   notes in `CHANGELOG.md`, run both test suites, commit.
 2. Push `main`, then push the tag `vX.Y.Z`.
 3. GitHub Actions (`.github/workflows/release.yml`) waits for the tests of that commit (`test.yml`'s run from the
    push to `main`; it runs them itself only when there is none), packs, proves the tarball by installing it into an empty
    prefix, makes the GitHub release and updates `Formula/kern.rb` in zeyrie/homebrew-tap (secret `TAP_TOKEN`,
    expires Dec 31, 2027; without it the formula is printed in the log to copy by hand). `test.yml` runs both suites
    on every push.
+
+**Every release has release notes** (the user asked for this on Jan 1, 2027; it holds from 0.1.7 on). They are
+the version's section in `CHANGELOG.md` (`## X.Y.Z`, newest first), and the release job uses that section as the
+text of the GitHub release (`scripts/notes.mjs`); a test and the job both fail when the section is missing. Add to
+the section as each change is made, not at release time. Write for people who use Kern and for agents that write
+pages: what changed, what it looks like or does now, and anything a page must change; no commit lists.
 
 When a release job fails: if no GitHub release exists for the tag yet (it failed before "Release"), nothing was
 published, so fix it, move the same tag to the fixed commit and push it again (`git tag -f vX.Y.Z`, `git push -f
@@ -50,7 +57,7 @@ on a folder given as the argument.
   CHECK". `--kit` also lints the kit, `--json` for scripts.
 - `./kern shot [dir] --at <selector> [--play] [--click <sel>] [--hover <sel>] [--press <key>] [--type "<sel>=text"]
   [--wait <ms>] [--phone] [--dark]` — one screenshot of one thing in one state, in `.kern/shot/`. Steps run in the
-  order written. `--no-build` uses the built page as it is (use it while `./kern serve` runs for the project).
+  order written. `--no-build` uses the built page as it is.
 - `./kern build [dir]` — the deliverable, `dist/`: static, relative addresses, fonts cut to the page's characters
   and PNGs repacked (`packages/cli/src/slim.mjs`).
 - `./kern serve [dir]` — build, then serve `dist/` until Ctrl-C, rebuilding and reloading on every save (from a
@@ -91,8 +98,10 @@ on a folder given as the argument.
   `packages/kit/src/astro.config.mjs`, which travels with the kit.
 - Nothing is written into the install: Kern's own browser and cut fonts go to the user's cache folder
   (`paths.mjs`, `cacheDir`).
-- Don't run `./kern check`, `build` or `shot` (without `--no-build`) on a page while `./kern serve` is running for
-  it: all write its `dist`.
+- `./kern serve` (watching) and `check`, `shot`, `build` can run for the same page at once. Serve says it is
+  running in the project's `.kern/serve.json` (`packages/cli/src/serving.mjs`); the others find it, wait for the
+  build it is doing, and use its `dist` instead of building the same folder. A save during a check makes it look
+  again. Two Kerns (an install and a checkout) on one page are refused.
 - A page is done when `./kern check` passes as a full check and its screenshots have been looked at.
 - The CLI (`packages/cli`) is plain Node ESM without a build step: commands are functions in `src/index.mjs`
   (importable from scripts), `src/cli.mjs` only parses and prints. A new block needs an entry in

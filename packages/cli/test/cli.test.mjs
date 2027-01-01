@@ -17,6 +17,13 @@ test('help: no arguments, --help and help all print usage and exit 0; --version 
   assert.equal(kern('--version').out.trim(), JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version);
 });
 
+test('the version being worked on has release notes', async () => {
+  const { notes } = await import(path.join(root, 'scripts/notes.mjs'));
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.ok(notes(version)?.length > 80, `CHANGELOG.md needs a section "## ${version}" saying what changed`);
+  assert.equal(notes('0.0.0'), null);
+});
+
 test('the man page names every command the help does', () => {
   const man = fs.readFileSync(path.join(root, 'man/kern.1'), 'utf8');
   const commands = [...kern('--help').out.matchAll(/^  kern ([a-z]+)/gm)].map((m) => m[1]);

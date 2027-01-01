@@ -25,7 +25,7 @@ const HELP = `kern — a designed, interactive web page from your content
                                                    in the order given: --play, --click <sel>, --hover <sel>,
                                                    --press <key>, --type "<sel>=text", --wait <ms>. Also --phone,
                                                    --dark, --full (whole page), --still, --reduced, --lang <code>,
-                                                   --out <file>, --no-build (use beside kern serve)
+                                                   --out <file>, --no-build (the page as last built)
   kern build [dir]                                 build the page to dist/: a static folder for any host
   kern serve [dir] [--port <n>] [--no-watch]       build, then serve dist/ as a host would, until Ctrl-C; a saved
                                                    change rebuilds the page and reloads the browser
@@ -109,6 +109,7 @@ function showIssues(r) {
   }
   if (lines.length) lines.push('');
   lines.push(`${r.page}: ${r.ok ? 'passed' : 'failed'} — ${r.errors} error(s), ${r.warnings} warning(s), exit ${r.ok ? 0 : 1}. Ran: ${r.ran.join(', ')}.`);
+  if (r.served) lines.push(`kern serve is running for this page (${r.served}): checked as it built it, without building again.`);
   if (r.ok && !r.looked && r.ran.includes('build')) lines.push('NOT A FULL CHECK: the page was not looked at in a browser.');
   if (r.sizes) {
     const kb = (n) => (n == null ? 'n/a' : `${Math.round(n / 1000)} KB`);
@@ -219,6 +220,7 @@ try {
     out(await kern.build(arg), (r) => {
       const kb = (n) => `${Math.round(n / 1000)} KB`;
       const line = (what, t) => (t.files && t.after < t.before ? `\n${what}: ${kb(t.before)} → ${kb(t.after)} in ${t.files} file(s), nothing lost` : '');
+      if (r.served) return `kern serve is running for this page (${r.served.url}) and keeps ${r.dist} built: it is up to date, as of ${new Date(r.served.started).toLocaleTimeString('en-GB')}.`;
       return `Built ${r.dist}${line('Fonts cut to the page\'s characters', r.saved.fonts)}${line('PNGs repacked', r.saved.images)}`;
     });
   } else if (command === 'serve') {
@@ -230,7 +232,12 @@ try {
       else print(`${time()}  ${what} changed: the build failed; the browser shows the error\n${readError(b.error).message.replace(/^/gm, '          ')}`);
     };
     const { close, ...r } = await kern.serve(arg, { port: flags.port ? Number(flags.port) : undefined, watch: !flags['no-watch'], onRebuild });
-    out(r, () => `Serving ${r.dist} at ${r.url}\n${r.error ? 'The page does not build yet; the address shows the error.\n' : ''}${r.watching ? 'Watching the page: a saved change rebuilds it and reloads the browser.' : 'This is the built page, as a host would serve it.'} Ctrl-C to stop.`);
+    out(r, () => `Serving ${r.dist} at ${r.url}\n${r.error ? 'The page does not build yet; the address shows the error.\n' : ''}${r.watching ? 'Watching the page: a saved change rebuilds it and reloads the browser.' : 'This is the built page, as a host would serve it.'} Ctrl-C to stop.${r.watching ? '\nkern check, shot and build can run meanwhile: they use the page as built here.' : ''}`);
+    // Stopped: take back the note that says a serve is running for this page.
+    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
+      close();
+      process.exit(0);
+    });
   } else if (command === 'dev') {
     const background = !!flags.background || !!flags.json || !process.stdout.isTTY;
     if (flags.stop) out(await kern.dev(arg, { stop: true }), (r) => `The preview of ${r.page} is ${r.stopped ? "stopped" : "still running: " + r.detail}.`);

@@ -34,7 +34,8 @@ Kern itself is installed with Homebrew, on macOS: `brew install zeyrie/tap/kern`
 `kern` command is not found, say so and give the user that command; do not install it without being asked. After
 `brew upgrade kern`, run `kern init` in the project once: it refreshes this skill and the project's `AGENTS.md` to
 the installed Kern's, and leaves the page alone. For the user to watch the page while you work, tell them to run
-`kern serve` in the folder: it prints an address and reloads the page on every save, until Ctrl-C.
+`kern serve` in the folder: it prints an address and reloads the page on every save, until Ctrl-C. `kern check`
+and `kern shot` can run while it does: they use the page as it built it.
 
 ## The loop
 
