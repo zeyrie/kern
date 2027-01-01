@@ -14,10 +14,16 @@ output consistent. See PLAN.md for the design.
 
 1. Bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), run both test suites, commit.
 2. Push `main`, then push the tag `vX.Y.Z`.
-3. GitHub Actions (`.github/workflows/release.yml`) tests, packs, proves the tarball by installing it into an empty
+3. GitHub Actions (`.github/workflows/release.yml`) waits for the tests of that commit (`test.yml`'s run from the
+   push to `main`; it runs them itself only when there is none), packs, proves the tarball by installing it into an empty
    prefix, makes the GitHub release and updates `Formula/kern.rb` in zeyrie/homebrew-tap (secret `TAP_TOKEN`,
    expires Dec 31, 2027; without it the formula is printed in the log to copy by hand). `test.yml` runs both suites
    on every push.
+
+When a release job fails: if no GitHub release exists for the tag yet (it failed before "Release"), nothing was
+published, so fix it, move the same tag to the fixed commit and push it again (`git tag -f vX.Y.Z`, `git push -f
+origin vX.Y.Z`). Once a release exists, its tarball is public and the formula pins its checksum: never move that
+tag; fix forward as the next patch version, or rerun only the failed step.
 
 Ask before pushing: a push here is a publication.
 
@@ -51,6 +57,9 @@ on a folder given as the argument.
   checkout it also watches the kit and the token seeds). `./kern dev [dir]` — live preview (`--background` /
   `--stop` for agents).
 - `./kern catalog [block]`, `./kern custom [dir]` — the blocks; the components a page added beyond them.
+  `./kern custom --all` does it for every page in the pages folder, the components several pages share first.
+- `./kern gallery [--open]` — one overview of the pages in the pages folder (`packages/cli/src/gallery.mjs`), from
+  each page's last build and check; written to the cache folder.
 - `npx pnpm test` — CLI, project and lint tests (10 s). `npx pnpm test:pages` — end to end: starts projects in
   temporary folders outside this repository, builds and checks them in a browser (about 3 min). Run both after
   changing the CLI, kit, starter or skill.
@@ -92,7 +101,7 @@ on a folder given as the argument.
   paths and must not name this repository; keep it in step with the CLI and catalog (a test checks both).
 - The example projects in `pages/` (`cache-explainer`, `trace-effects`) are checked by the tests; they are not in
   the package.
-- **Promoting a component.** `kern custom` lists the components pages have built for themselves (with each one's
+- **Promoting a component.** `kern custom --all` lists the components pages have built for themselves (with each one's
   opening comment, size, use, motion and token facts); the same name in several pages is the strongest sign. To
   promote one: move it to `packages/kit/src/`, make it tokens-only with `kern-` class names and a reduced-motion end
   state, give it typed props instead of page-specific content, add a `catalog.json` entry and a row in the skill's

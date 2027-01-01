@@ -4,9 +4,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, givenDir, kitDir, modulesDir, pagesHome, pagesIn, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
 import { lint } from './lint.mjs';
+import { gallery } from './gallery.mjs';
 import { formats, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
-export { KernError, lint, init, migrate, pages, formats, themes, version };
+export { KernError, lint, init, migrate, pages, gallery, formats, themes, version };
 
 const starter = path.join(root, 'starter');
 const astroBin = path.join(modulesDir, 'astro', 'bin', 'astro.mjs');
@@ -355,11 +356,15 @@ function budget(dist, loaded, { limits: BUDGET, raised }) {
  * promote into it.
  * @returns {{ page: string, name: string, file: string, kind: 'static' | 'interactive', lines: number,
  *   about: string, uses: number, animated: boolean, reducedMotion: boolean, literals: number, alsoIn: string[] }[]}
+ * `all` looks at every page in the pages folder instead of one project; `alsoIn` then names the other
+ * pages with a component of the same name, the strongest sign that it belongs in the kit.
  */
-export function custom(given) {
+export function custom(given, { all = false } = {}) {
   const found = [];
-  const project = projectDir(given);
-  for (const page of [path.basename(project)]) {
+  const home = pagesHome();
+  if (all && !home) throw new KernError('--all looks at every page in your pages folder, and none is set.', 'Set it: kern pages <folder>');
+  for (const project of all ? pagesIn(home).map((name) => path.join(home, name)) : [projectDir(given)]) {
+    const page = path.basename(project);
     const src = path.join(project, 'src');
     if (!fs.existsSync(src)) continue;
     const all = [];
@@ -396,6 +401,7 @@ export function custom(given) {
       });
     }
   }
+  for (const c of found) c.alsoIn = found.filter((o) => o.name === c.name && o.page !== c.page).map((o) => o.page);
   return found;
 }
 

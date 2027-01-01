@@ -157,11 +157,47 @@ test('a pages folder: init by name makes pages in it, commands find them by name
   // A project is not a pages folder.
   assert.equal(run(away, 'pages', path.join(home, 'dns-notes')).code, 1);
 
+  // Every page at once: the components two pages share come first, each saying where else it is.
+  for (const page of ['dns-notes', 'second']) {
+    if (page === 'second') assert.equal(run(away, 'init', 'second').code, 0);
+    fs.mkdirSync(path.join(home, page, 'src', 'components'), { recursive: true });
+    fs.writeFileSync(path.join(home, page, 'src', 'components', 'Shared.astro'), '---\n// A thing both pages drew.\n---\n<p>shared</p>\n');
+  }
+  fs.writeFileSync(path.join(home, 'second', 'src', 'components', 'Alone.astro'), '<p>alone</p>\n');
+  const every = run(away, 'custom', '--all', '--json').json();
+  assert.deepEqual(every.map((c) => `${c.page}/${c.name}`).sort(), ['dns-notes/Shared', 'second/Alone', 'second/Shared']);
+  assert.deepEqual(every.find((c) => c.page === 'second' && c.name === 'Shared').alsoIn, ['dns-notes']);
+  assert.deepEqual(every.find((c) => c.name === 'Alone').alsoIn, []);
+  const text = run(away, 'custom', '--all').out;
+  assert.match(text, /In more than one page[^\n]*Shared ×2/);
+  assert.ok(text.indexOf('  Shared') < text.indexOf('  Alone'), 'shared components are listed first');
+  assert.deepEqual(run(away, 'custom', 'second', '--json').json().map((c) => c.name).sort(), ['Alone', 'Shared'], 'one page is still one page');
+
+  // The gallery: every page, linked when it is built, with its cover when it has been checked.
+  const cache = folder('cache');
+  fs.mkdirSync(path.join(home, 'dns-notes', 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'dns-notes', 'dist', 'index.html'), '<p>built</p>');
+  fs.mkdirSync(path.join(home, 'dns-notes', '.kern', 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'dns-notes', '.kern', 'shots', 'desktop-light-01.jpg'), '');
+  const g = kernWith({ ...env, KERN_CACHE: cache }, away, 'gallery', '--json').json();
+  assert.equal(g.file, path.join(cache, 'gallery', 'index.html'), 'written to the cache folder, not into the pages');
+  assert.deepEqual(g.pages.map((p) => [p.name, p.built, p.cover]), [['dns-notes', true, true], ['second', false, false]]);
+  const html = fs.readFileSync(g.file, 'utf8');
+  assert.match(html, /href="file:[^"]*dns-notes\/dist\/index\.html"/);
+  assert.match(html, /desktop-light-01\.jpg/);
+  assert.match(html, /DNS notes/);
+  assert.match(html, /kern check second/, 'a page that is not built says how to build it');
+
   // KERN_PAGES wins for one command; --unset goes back to pages made where init runs.
   assert.equal(kernWith({ ...env, KERN_PAGES: work }, away, 'pages', '--json').json().pages[0].name, 'local');
   assert.equal(run(away, 'pages', '--unset').code, 0);
   assert.equal(run(away, 'pages', '--json').json().home, null);
   assert.equal(run(folder('plain'), 'init').code, 0, 'without a pages folder, init starts a page where it is run');
+  for (const args of [['gallery'], ['custom', '--all']]) {
+    const r = run(away, ...args);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /kern pages <folder>/);
+  }
 });
 
 test('commands find the project from a folder inside it, take one as an argument, and say what to do outside one', () => {

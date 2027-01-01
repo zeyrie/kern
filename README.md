@@ -60,6 +60,7 @@ finished page is the `dist/` folder: static files that can be uploaded to any ho
 | Command | What it does |
 |---|---|
 | `kern init [dir]` | Start a project. In an existing one, refresh its skill to the installed Kern's. |
+| `kern gallery --open` | One overview of the pages in the pages folder, each with its cover, linked to the built page. |
 | `kern pages [folder]` | Keep every page in one folder: `kern init <name>` then makes pages there, and commands find them by name from anywhere (`kern serve <name>`). Without an argument, list them. |
 | `kern check` | Lint, build, look at the page in a browser on desktop and phone, in light and dark; weigh it. |
 | `kern shot --at <selector> …` | One screenshot of one state: a hover, a click, a figure mid-play. |

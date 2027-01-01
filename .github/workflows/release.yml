@@ -1,14 +1,18 @@
-# A tag vX.Y.Z makes a release: test, pack, prove the tarball by installing it into an empty prefix,
+# A tag vX.Y.Z makes a release: wait for the tests, pack, prove the tarball by installing it into an empty prefix,
 # attach it to a GitHub release, and point the Homebrew formula at it.
 #
 # The last step needs the secret TAP_TOKEN: a fine-grained token with "Contents: read and write" on
 # zeyrie/homebrew-tap only. Without it the release is still made and the formula is printed in the log.
+#
+# The tests are not run twice: the Test workflow runs them when the commit is pushed to main, and this
+# waits for that run and stops if it failed. Only a tag on a commit Test never ran for is tested here.
 name: Release
 on:
   push:
     tags: ['v*']
 permissions:
   contents: write
+  actions: read
 jobs:
   release:
     if: github.repository == 'zeyrie/kern'
@@ -21,11 +25,32 @@ jobs:
           node-version: 22
       - name: The tag is the version in package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: The tests for this commit (the Test workflow's run, when there is one)
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The push to main comes just before the tag, so give its run a minute to appear.
+          for try in 1 2 3 4 5 6; do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow Test --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "No Test run for $GITHUB_SHA: the tests run here."
+            echo "here=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Waiting for Test run $run."
+          gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 20 > /dev/null || { echo "::error::The tests failed for this commit (Test run $run): no release."; exit 1; }
+          echo "The tests passed in Test run $run."
       - run: npx --yes pnpm@12.31.0 install --frozen-lockfile
       - run: node tokens/build.mjs
       - run: ./kern setup
-      - run: npx --yes pnpm@12.31.0 test
-      - run: npx --yes pnpm@12.31.0 test:pages
+      - if: steps.tested.outputs.here == 'true'
+        run: npx --yes pnpm@12.31.0 test
+      - if: steps.tested.outputs.here == 'true'
+        run: npx --yes pnpm@12.31.0 test:pages
       - name: Pack, and install the tarball into an empty prefix
         run: node scripts/release.mjs
       - name: Release

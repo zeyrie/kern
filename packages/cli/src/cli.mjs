@@ -2,6 +2,7 @@
 // Argument parsing and printing only. The work is in index.mjs.
 import { parseArgs } from 'node:util';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import * as kern from './index.mjs';
 import { readError } from './error-page.mjs';
 
@@ -31,7 +32,11 @@ const HELP = `kern — a designed, interactive web page from your content
   kern dev [dir] [--background | --stop]           live preview; in a terminal it runs until Ctrl-C. Scripts and
                                                    agents: --background starts it and prints the address
   kern catalog [block]                             the blocks, or one block's props and example
-  kern custom [dir]                                the components this page has added that the kit lacks
+  kern custom [dir | --all]                        the components this page has added that the kit lacks; --all
+                                                   looks at every page in the pages folder and puts the ones
+                                                   that several pages share first
+  kern gallery [--open]                            one overview of the pages in the pages folder: cover, title and
+                                                   format of each, linked to the built page
   kern doctor [dir]                                what Kern can do on this machine and in this folder, and what
                                                    unblocks the rest
   kern setup                                       download Kern's own browser, for a machine without Chrome,
@@ -64,6 +69,8 @@ const { values: flags, positionals, tokens } = parseArgs({
     background: { type: 'boolean' },
     stop: { type: 'boolean' },
     unset: { type: 'boolean' },
+    all: { type: 'boolean' },
+    open: { type: 'boolean' },
     port: { type: 'string' },
     version: { type: 'boolean', short: 'v' },
     at: { type: 'string' },
@@ -119,9 +126,16 @@ function showIssues(r) {
   return lines.join('\n');
 }
 
-function showCustom(list) {
-  if (!list.length) return 'This page uses only the kit\'s blocks.';
-  const lines = [`Components this page has added, not in the kit: ${list.length}.`, ''];
+function showCustom(list, all) {
+  if (!list.length) return all ? 'Your pages use only the kit\'s blocks.' : 'This page uses only the kit\'s blocks.';
+  const lines = [`Components ${all ? `your pages have` : 'this page has'} added, not in the kit: ${list.length}${all ? ` in ${new Set(list.map((c) => c.page)).size} page(s)` : ''}.`, ''];
+  if (all) {
+    // By name, the ones in the most pages first: those are the candidates for the kit.
+    const names = [...new Set(list.map((c) => c.name))].sort((a, b) => list.filter((c) => c.name === b).length - list.filter((c) => c.name === a).length || a.localeCompare(b));
+    const shared = names.filter((n) => list.filter((c) => c.name === n).length > 1);
+    lines.push(shared.length ? `In more than one page (the strongest candidates for the kit): ${shared.map((n) => `${n} ×${list.filter((c) => c.name === n).length}`).join(', ')}` : 'None has the same name in two pages.', '');
+    list = names.flatMap((n) => list.filter((c) => c.name === n));
+  }
   for (const c of list) {
     const facts = [
       c.kind,
@@ -130,7 +144,7 @@ function showCustom(list) {
       ...(c.animated ? [c.reducedMotion ? 'animated, handles reduced motion' : 'animated, NO reduced-motion state'] : []),
       ...(c.literals ? [`${c.literals} value(s) outside the tokens`] : ['tokens only']),
     ];
-    lines.push(`  ${c.name}  ${c.file}`);
+    lines.push(`  ${c.name}  ${c.file}${all && c.alsoIn.length ? `  (also in ${c.alsoIn.join(', ')})` : ''}`);
     lines.push(`      ${facts.join(' · ')}`);
     lines.push(`      ${c.about || '(no opening comment saying what it is for)'}`);
   }
@@ -229,7 +243,14 @@ try {
         : [data.note, '', ...data.blocks.map((b) => `  ${b.name.padEnd(10)} ${b.use.split('. ')[0].replace(/\.$/, '')}.`), '', `Tones: ${data.tones}`, '', 'Details: kern catalog <block>'].join('\n'),
     );
   } else if (command === 'custom') {
-    out(kern.custom(arg), showCustom);
+    out(kern.custom(arg, { all: !!flags.all }), (list) => showCustom(list, !!flags.all));
+  } else if (command === 'gallery') {
+    const result = kern.gallery();
+    if (flags.open) spawn(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open', [result.file], { stdio: 'ignore', detached: true }).unref();
+    out(result, (r) => {
+      const todo = r.pages.filter((p) => !p.built || !p.cover);
+      return [`The gallery of ${r.pages.length} page(s) in ${r.home}: ${r.file}`, ...(todo.length ? [`Not built or not checked yet, so shown without a link or a cover: ${todo.map((p) => p.name).join(', ')} (kern check <name>)`] : []), flags.open ? 'Opened in your browser.' : 'Open it: kern gallery --open'].join('\n');
+    });
   } else if (command === 'setup') {
     out(await kern.setup(), (r) => `Kern's own browser is in ${r.browsers}.`);
   } else {

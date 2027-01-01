@@ -92,8 +92,16 @@ and stop it with
 .BR catalog " [\fIblock\fR]"
 The blocks a page can use, or one block's props and an example.
 .TP
-.BR custom " [\fIdir\fR]"
+.BR custom " [\fIdir\fR | " \-\-all ]
 The components this page has added that the kit lacks.
+.B \-\-all
+looks at every page in the pages folder and puts first the components that several pages share.
+.TP
+.BR gallery " [" \-\-open ]
+Write one overview of the pages in the pages folder: the cover, title and format of each, linked to the built page.
+It uses each page's last build and the screenshots of its last check, and builds nothing.
+.B \-\-open
+opens it in the browser.
 .TP
 .BR doctor " [\fIdir\fR]"
 What Kern can do on this machine and in this folder, and what unblocks the rest.
