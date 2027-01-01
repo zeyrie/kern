@@ -17,6 +17,10 @@ folder of its own: `kern init <folder>`. If the user keeps their pages in one pl
 folder, when one is set), `kern init <name>` makes the new page there, and a page in it can be named from any
 folder: `kern check <name>`, `kern serve <name>`. Each command takes `--json` if you want to parse the result.
 
+If you are reading this outside a project (the user ran `kern skill --global`, which puts this skill where agents
+find it in every folder), start one first as step 2 of the workflow says, and work in the folder it names; that
+project then has its own copy of this skill.
+
 ```
 kern.json          marks the project: its theme and format
 src/content.mdx    the page

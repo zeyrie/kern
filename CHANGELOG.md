@@ -5,6 +5,18 @@ pages with it. Versions before 0.1.7 are on the [releases page](https://github.c
 
 After upgrading (`brew upgrade kern`), run `kern init` once in each project to refresh its skill and instructions.
 
+## 0.2.1
+
+### Commands
+
+- **`kern skill --global`** puts Kern's skill where agents look for your own skills (`~/.agents/skills/kern` and
+  `~/.claude/skills/kern`), so an agent started in any folder (OpenCode, Claude Code, Codex, Cursor) knows Kern
+  and can start a page without being pointed at a guide first. It is the same skill a project gets. Run it again
+  after `brew upgrade kern`; `kern doctor` says when the copy is from another version. `kern skill --remove`
+  takes it away, and `kern skill` says where it is. A folder that is a link, or a skill of that name that is not
+  Kern's, is never touched.
+- Nothing changes for projects: each keeps its own copy of the skill, which `kern init` refreshes.
+
 ## 0.2.0
 
 ### Played figures

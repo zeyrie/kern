@@ -85,6 +85,48 @@ export function skillState(dir) {
   });
 }
 
+/** The user's home, where agents look for skills that are theirs in every folder. KERN_HOME moves it (tests). */
+const userHome = () => process.env.KERN_HOME || os.homedir();
+const isKerns = (text) => /^---\n(?:.*\n)*?name: kern\n/.test(text);
+
+/**
+ * The skill for every folder: the same skill a project gets, in the user's own skill folders, so an agent started
+ * anywhere knows Kern and can start a page. `install` writes or refreshes it, `remove` takes it away; neither
+ * touches a folder that is a link or a skill that is not Kern's.
+ * @returns {{ places: { place: string, state: 'current' | 'outdated' | 'missing' | 'linked' | 'other' }[], wrote: string[], removed: string[], left: string[] }}
+ */
+export function globalSkill({ install = false, remove = false } = {}) {
+  const text = skillText();
+  const wrote = [];
+  const removed = [];
+  const left = [];
+  const look = (place) => {
+    const folder = path.join(userHome(), place);
+    const file = path.join(folder, 'SKILL.md');
+    // A link is someone's own arrangement (a checkout's skill, say): it is reported and left alone.
+    if (fs.lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()) return { folder, file, state: 'linked' };
+    if (!fs.existsSync(file)) return { folder, file, state: 'missing' };
+    const has = fs.readFileSync(file, 'utf8');
+    return { folder, file, state: has === text ? 'current' : isKerns(has) ? 'outdated' : 'other' };
+  };
+  for (const place of SKILL_DIRS) {
+    const { folder, file, state } = look(place);
+    const name = `~/${place}`;
+    if (state === 'linked' || state === 'other') {
+      if (install || remove) left.push(name);
+    } else if (install && state !== 'current') {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(file, text);
+      wrote.push(name);
+    } else if (remove && state !== 'missing') {
+      fs.rmSync(file);
+      if (!fs.readdirSync(folder).length) fs.rmdirSync(folder);
+      removed.push(name);
+    }
+  }
+  return { places: SKILL_DIRS.map((place) => ({ place: `~/${place}`, state: look(place).state })), wrote, removed, left };
+}
+
 /** Write what an agent needs to find its way: the skill, AGENTS.md, CLAUDE.md, .gitignore. Never replaces the user's own AGENTS.md. */
 function agentFiles(dir) {
   const wrote = [];

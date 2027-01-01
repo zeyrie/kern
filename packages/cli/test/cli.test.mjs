@@ -58,6 +58,55 @@ test('the version being worked on has release notes', async () => {
   assert.equal(notes('0.0.0'), null);
 });
 
+test('kern skill --global: the skill in the user\'s own skill folders, refreshed, removed, and never through a link or over another skill', () => {
+  const home = folder('home');
+  const run = (...args) => kernWith({ KERN_HOME: home }, folder('anywhere'), ...args);
+  const skill = fs.readFileSync(path.join(root, 'skill/SKILL.md'), 'utf8');
+  const agents = path.join(home, '.agents/skills/kern/SKILL.md');
+  const claude = path.join(home, '.claude/skills/kern/SKILL.md');
+
+  // Nothing is written until asked.
+  assert.deepEqual(run('skill', '--json').json().places.map((k) => k.state), ['missing', 'missing']);
+  assert.ok(!fs.existsSync(path.join(home, '.agents')));
+  assert.match(run('doctor').out, /Skill in every folder: not installed/);
+
+  const first = run('skill', '--global', '--json').json();
+  assert.deepEqual(first.wrote, ['~/.agents/skills/kern', '~/.claude/skills/kern']);
+  assert.equal(fs.readFileSync(agents, 'utf8'), skill, 'the same skill a project gets');
+  assert.equal(fs.readFileSync(claude, 'utf8'), skill);
+  assert.deepEqual(run('skill', '--global', '--json').json().wrote, [], 'a second time writes nothing');
+  assert.equal(run('doctor', '--json').json().checks.find((c) => c.name === 'Skill in every folder').state, 'ready');
+
+  // After an upgrade the copy is another version's: doctor says so, and --global refreshes it.
+  fs.writeFileSync(agents, skill.replace('# Writing a Kern page', '# Writing a Kern page, as it was'));
+  const stale = run('doctor', '--json').json().checks.find((c) => c.name === 'Skill in every folder');
+  assert.equal(stale.state, 'blocked');
+  assert.match(stale.fix, /kern skill --global/);
+  assert.deepEqual(run('skill', '--global', '--json').json().wrote, ['~/.agents/skills/kern']);
+  assert.equal(fs.readFileSync(agents, 'utf8'), skill);
+
+  // Someone else's skill of that name, and a folder that is a link, are left exactly as they are.
+  fs.writeFileSync(claude, '---\nname: kerning\ndescription: Letter spacing.\n---\nMine.\n');
+  fs.rmSync(path.dirname(agents), { recursive: true });
+  const theirs = folder('theirs');
+  fs.writeFileSync(path.join(theirs, 'SKILL.md'), 'linked');
+  fs.symlinkSync(theirs, path.dirname(agents));
+  const kept = run('skill', '--global', '--json').json();
+  assert.deepEqual(kept.wrote, []);
+  assert.deepEqual(kept.places.map((k) => k.state), ['linked', 'other']);
+  assert.equal(fs.readFileSync(path.join(theirs, 'SKILL.md'), 'utf8'), 'linked');
+  assert.match(fs.readFileSync(claude, 'utf8'), /Mine/);
+  assert.deepEqual(run('skill', '--remove', '--json').json().removed, []);
+  assert.ok(fs.existsSync(claude) && fs.existsSync(path.join(theirs, 'SKILL.md')), '--remove leaves them too');
+
+  // --remove takes Kern's own away, folder and all.
+  fs.rmSync(path.dirname(agents));
+  fs.writeFileSync(claude, skill);
+  assert.deepEqual(run('skill', '--remove', '--json').json().removed, ['~/.claude/skills/kern']);
+  assert.ok(!fs.existsSync(path.dirname(claude)));
+  assert.equal(run('skill', '--global', '--remove').code, 2);
+});
+
 test('the man page names every command the help does', () => {
   const man = fs.readFileSync(path.join(root, 'man/kern.1'), 'utf8');
   const commands = [...kern('--help').out.matchAll(/^  kern ([a-z]+)/gm)].map((m) => m[1]);

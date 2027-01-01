@@ -41,6 +41,10 @@ const HELP = `kern — a designed, interactive web page from your content
   kern dev [dir] [--background | --stop]           live preview; in a terminal it runs until Ctrl-C. Scripts and
                                                    agents: --background starts it and prints the address
   kern catalog [block]                             the blocks, or one block's props and example
+  kern skill [--global | --remove]                 the skill for every folder: --global writes Kern's skill where
+                                                   agents look for your own skills (~/.agents/skills, ~/.claude/skills),
+                                                   so an agent started anywhere can make a page; run it again after
+                                                   an upgrade. --remove takes it away. Without a flag: where it is
   kern custom [dir | --all]                        the components this page has added that the kit lacks; --all
                                                    looks at every page in the pages folder and puts the ones
                                                    that several pages share first
@@ -85,6 +89,8 @@ const { values: flags, positionals, tokens } = parseArgs({
     background: { type: 'boolean' },
     stop: { type: 'boolean' },
     unset: { type: 'boolean' },
+    global: { type: 'boolean' },
+    remove: { type: 'boolean' },
     all: { type: 'boolean' },
     open: { type: 'boolean' },
     port: { type: 'string' },
@@ -233,6 +239,20 @@ try {
         ? [`Started a Kern project in ${r.dir} (${r.theme} theme, ${r.format} format).`, `Wrote: ${r.wrote.join(', ')}`, `Edit: ${r.edit.join(', ')}`, `Then: ${r.next.join('  ·  ')}`, 'Open the folder in your agent (OpenCode, Claude Code, Codex, Cursor): it finds the skill there.'].join('\n')
         : `${r.dir} is already a Kern project. ${r.wrote.length ? `Brought up to date: ${r.wrote.join(', ')}.` : 'Its skill and instructions are this Kern\'s already.'}`,
     );
+  } else if (command === 'skill') {
+    if (flags.global && flags.remove) throw new UsageError('Give --global to install the skill or --remove to take it away, not both.');
+    out(kern.globalSkill({ install: !!flags.global, remove: !!flags.remove }), (r) => {
+      const words = { current: 'this Kern\'s', outdated: 'from another version of Kern', missing: 'not there', linked: 'a link, left as it is', other: 'another skill named kern, left as it is' };
+      const lines = [];
+      if (r.wrote.length) lines.push(`Wrote Kern's skill to ${r.wrote.join(' and ')}.`);
+      if (r.removed.length) lines.push(`Removed Kern's skill from ${r.removed.join(' and ')}.`);
+      if (flags.global && !r.wrote.length && !r.left.length) lines.push('The skill in every folder is this Kern\'s already.');
+      if (flags.remove && !r.removed.length && !r.left.length) lines.push('There was no skill of Kern\'s to remove.');
+      lines.push('The skill for every folder:', ...r.places.map((k) => `  ${k.place}/SKILL.md  ${words[k.state]}`));
+      if (r.places.some((k) => k.state === 'current')) lines.push('Agents started in any folder (OpenCode, Claude Code, Codex, Cursor) now know Kern. After brew upgrade kern, run kern skill --global again. A project keeps its own copy, which kern init refreshes.');
+      else if (!flags.remove) lines.push('Install it with: kern skill --global');
+      return lines.join('\n');
+    });
   } else if (command === 'pages') {
     out(kern.pages(arg, { unset: !!flags.unset }), (r) => {
       if (r.unset) return 'The pages folder is unset: pages are made where you run kern init.';

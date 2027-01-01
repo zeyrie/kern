@@ -60,6 +60,7 @@ finished page is the `dist/` folder: static files that can be uploaded to any ho
 | Command | What it does |
 |---|---|
 | `kern init [dir]` | Start a project. In an existing one, refresh its skill to the installed Kern's. |
+| `kern skill --global` | Put Kern's skill where agents find it in every folder, so an agent started anywhere can make a page. Run it again after an upgrade; `--remove` takes it away. |
 | `kern gallery --open` | One overview of the pages in the pages folder, each with its cover, linked to the built page. |
 | `kern pages [folder]` | Keep every page in one folder: `kern init <name>` then makes pages there, and commands find them by name from anywhere (`kern serve <name>`). Without an argument, list them. |
 | `kern check` | Lint, build, look at the page in a browser on desktop and phone, in light and dark, and every played figure at the moments it names; weigh it. `--all` checks every page in the pages folder; `--baseline <name>` saves its pictures for `kern diff`. |

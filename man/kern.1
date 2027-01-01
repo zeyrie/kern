@@ -144,6 +144,15 @@ It uses each page's last build and the screenshots of its last check, and builds
 .B \-\-open
 opens it in the browser.
 .TP
+.BR skill " [" \-\-global " | " \-\-remove ]
+The skill for every folder.
+.B \-\-global
+writes Kern's skill into ~/.agents/skills/kern and ~/.claude/skills/kern, where agents look for the user's own
+skills, so an agent started in any folder knows Kern and can start a page. Run it again after an upgrade.
+.B \-\-remove
+takes it away. A folder that is a link, or a skill of that name that is not Kern's, is left as it is. Without a
+flag, say where the skill is.
+.TP
 .BR doctor " [\fIdir\fR]"
 What Kern can do on this machine and in this folder, and what unblocks the rest.
 .TP

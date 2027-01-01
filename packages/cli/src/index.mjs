@@ -8,9 +8,9 @@ import { lint } from './lint.mjs';
 import { gallery } from './gallery.mjs';
 import { baselines, baselineDir, checkLabel, diffAll, diffProject, saveBaseline } from './diff.mjs';
 import { announce, rebuiltSince, servedBuild, withdraw } from './serving.mjs';
-import { formats, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
+import { formats, globalSkill, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
-export { KernError, lint, init, migrate, pages, gallery, formats, themes, version, diffAll, baselines };
+export { KernError, lint, init, migrate, pages, globalSkill, gallery, formats, themes, version, diffAll, baselines };
 
 const starter = path.join(root, 'starter');
 const astroBin = path.join(modulesDir, 'astro', 'bin', 'astro.mjs');
@@ -287,6 +287,17 @@ export async function doctor(given) {
     const stale = skill.filter((k) => k.state !== 'current');
     add('Skill for agents', stale.length ? 'blocked' : 'ready', stale.length ? stale.map((k) => `${k.place}: ${k.state}`).join('; ') : `current in ${skill.map((k) => k.place).join(' and ')}`, stale.length ? 'Write the installed Kern\'s skill into the project: kern init' : undefined);
   }
+  // The skill for every folder: optional, but an old one misleads an agent more than none.
+  const everywhere = globalSkill().places;
+  const states = [...new Set(everywhere.map((k) => k.state))];
+  const off = everywhere.every((k) => k.state === 'missing');
+  const old = everywhere.filter((k) => k.state === 'outdated');
+  add(
+    'Skill in every folder',
+    old.length ? 'blocked' : states.length === 1 && states[0] === 'current' ? 'ready' : 'note',
+    off ? 'not installed: agents find the skill inside each project' : everywhere.map((k) => `${k.place}: ${k.state === 'linked' ? 'a link, left as it is' : k.state === 'other' ? 'another skill named kern, left as it is' : k.state}`).join('; '),
+    old.length ? 'Bring it up to this Kern: kern skill --global' : off ? 'Optional. For agents started outside a project to know Kern: kern skill --global' : everywhere.some((k) => k.state === 'missing') ? 'Install it in the places it is missing: kern skill --global' : undefined,
+  );
   const home = pagesHome();
   add('Pages folder', 'note', home ? `${show(home)}, ${pagesIn(home).length} page(s): kern init <name> starts a page there, and its pages can be named from any folder (kern serve <name>)` : 'not set: pages are made where you run kern init', home ? undefined : 'Optional. To keep every page in one place: kern pages <folder>');
   const onPath = (bin) => (process.env.PATH ?? '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)));

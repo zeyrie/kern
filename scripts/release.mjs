@@ -87,6 +87,9 @@ try {
         kern build      the finished page, in dist/
         kern doctor     what works on this machine, and what unblocks the rest
 
+      For agents started outside a project to know Kern:
+        kern skill --global      (again after each upgrade)
+
       More: man kern, kern --help, https://github.com/zeyrie/kern
     EOS
   end
