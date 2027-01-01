@@ -265,6 +265,15 @@ body::after {
   margin-left: var(--kern-wide-shift);
 }
 
+/* A wide element reaches into the margin, where a note from the paragraph before may still hang:
+   it starts below that note instead of under it. */
+@media (min-width: 82rem) {
+  .kern-article .kern-wide,
+  .kern-article table {
+    clear: right;
+  }
+}
+
 .kern-article {
   grid-column: text-start / text-end;
   min-width: 0;
@@ -538,8 +547,7 @@ body::after {
   scroll-margin-top: calc(var(--kern-bar-height) + var(--space-5));
 }
 
-/* A new section is a chapter: a long pause, longest on a wide page, where it also opens across
-   the whole width figures use: its rule and its heading run as wide as the header's. */
+/* A new section is a chapter: a long pause, longest on a wide page. */
 @media (min-width: 82rem) {
   .kern-section {
     margin-top: var(--space-10);
@@ -1094,6 +1102,11 @@ body::after {
 
   .kern-article td:first-child {
     width: 28%;
+  }
+
+  /* Column heads may take two lines here; held to one, a few long heads push the table off the screen. */
+  .kern-article th {
+    white-space: normal;
   }
 }
 

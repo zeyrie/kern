@@ -16,6 +16,9 @@ After upgrading (`brew upgrade kern`), run `kern init` once in each project to r
 - **Wide figures and tables are centred.** They used to start at the text's left edge and reach into the right
   margin only; now they reach equally to both sides of the text.
 - **Section rules and the title block keep to the text column**, so nothing leans right.
+- **A table or wide figure after a margin note** starts below the note instead of running under it.
+- **Table heads wrap on narrow screens.** Long column heads used to stay on one line and could push a table off a
+  phone's screen.
 - **For a page's own components at the wide width:** give the outer element the class `kern-wide`, or add
   `margin-left: var(--kern-wide-shift);` next to `width: var(--kern-wide);`. Without it they keep their width but
   are not centred.
