@@ -406,7 +406,7 @@ and in desktop-light and mobile-light the picture; in desktop-light the purity p
   found.
 - **Contrast at a moment** leaves out text the figure dims on purpose (an opacity under 1 on it or an ancestor in
   the figure): the kit dims steps not reached yet or already done, and that text is checked at full strength at
-  rest. Without it the two example pages fail. **This exemption awaits the owner's confirmation.**
+  rest. Without it the two example pages fail. **The owner confirmed this exemption (1 Jan 2027).**
 - **The purity probe:** after a figure's sweep, the check seeks again, in reverse order, to its first, middle and
   last-but-one marks and compares the pictures byte for byte; a difference is the warning `clock/pure`. For the kit's
   own figures the tests make it an error: every mark of all five, sought straight after a fresh load, equals the
