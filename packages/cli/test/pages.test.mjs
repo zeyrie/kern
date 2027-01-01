@@ -144,11 +144,16 @@ test('sidenotes that collide in the margin, and a Scene that is not hydrated', (
   const file = content(dir);
   const long = 'This note runs long enough to take several lines in the margin so that the next one cannot fit below it. '.repeat(2);
   let text = fs.readFileSync(file, 'utf8').replace('<Scene client:visible', '<Scene');
-  text = text.replace('Say what the thing is', `One.<Sidenote n={1}>${long}</Sidenote> Two.<Sidenote n={2}>${long}</Sidenote>\n\n<Figure wide caption="A wide figure right under the notes."><p>Wide.</p></Figure>\n\nSay what the thing is`);
+  // A wide figure of the kit's starts below the notes hanging in the margin. Something a page makes
+  // wide by hand does not, and runs under them.
+  text = text.replace('Say what the thing is', `One.<Sidenote n={1}>${long}</Sidenote> Two.<Sidenote n={2}>${long}</Sidenote>\n\n<Figure wide caption="A wide figure right under the notes."><p>Kitwide.</p></Figure>\n\nThree.<Sidenote n={3}>${long}</Sidenote> Four.<Sidenote n={4}>${long}</Sidenote>\n\n<p style="width: calc(100% + 18rem)">Handwide, under the notes.</p>\n\nSay what the thing is`);
   fs.writeFileSync(file, text);
   const j = kernIn(dir, 'check', '--draft', '--json').json();
   const rules = rulesOf(j);
   assert.ok(rules.includes('layout/overlap'), rules.join(', '));
+  const over = j.issues.filter((i) => i.rule === 'layout/overlap').map((i) => i.where).join(' ');
+  assert.match(over, /Handwide/);
+  assert.doesNotMatch(over, /Kitwide|A wide figure right under/, 'the kit\'s wide figure clears the notes');
   assert.ok(rules.includes('scene/steps'), rules.join(', '));
 });
 
