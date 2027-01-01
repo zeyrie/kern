@@ -302,10 +302,14 @@ own controls: it passes `keys: false` and calls `useKeys` with its own `toggle` 
 
 **Step ends against stills (measured in U2, fixture of all five at 1440, 0-pixel threshold):** Trace: every step
 equal. Gates and Cycle: equal once the progress line over the current step is gone at the step's last moment (the
-played side; done in U2, a reader can't see one frame of it). Still different, each a design choice left to the
-owner: Scene's packet fades out as it lands while its still shows it resting on the link (every step); Sequence's
-iris is closed at the end of a variant that another follows; and at `total` the played Scene and Cycle mark the
-last log line done while the last step's still shows it active.
+played side; done in U2, a reader can't see one frame of it). Still different: Scene's packet fades out as it lands while
+its still shows it resting on the link (every step); Sequence's iris is closed at the end of a variant that another
+follows; and at `total` the played Scene and Cycle mark the last log line done while the last step's still shows it
+active. **Lead's decision (Jan 1, 2027):** these stay as they are in 0.2.0. Making them equal would change what
+readers see while a figure plays (a snap to the still at each step's end, or a restyled finished figure), which is a
+design change of its own, not part of this work. The tests assert "a played step ends on its still" for the steps
+where it holds and list these as known exceptions; the `step-N` marks are still the moment just before the next
+step, so the check sees the played end, which is what a reader sees.
 
 **No change a reader can see.** This is proven with the baseline diff, not by eye. U1 (§7.1) lands first. Then
 baselines of `pages/` and the owner's pages folder are taken with the 0.1.7 kit. After U2, `kern diff` has to
