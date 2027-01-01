@@ -223,12 +223,15 @@ body::after {
 }
 
 /* ---- Page grid ---------------------------------------------------------------------- */
-/* Narrow: one text column. Wide: a margin on each side of the text, so the text column sits in
-   the centre of the page. Notes hang in the right margin; a wide element (a figure, a table) is
-   the text column plus one margin, and reaches half of that to each side, so it is centred too. */
+/* Narrow: one text column. Wide: the text column and, to its right, a margin where notes hang.
+   Everything starts at one left edge: text, headings, figures, tables. A wide element (a figure, a
+   table) is the text column plus the margin, so it reaches to the right only. The two together
+   are centred on the page. */
 
 .kern-page {
   --kern-wide: 100%;
+  /* Always nothing: wide elements start at the text's left edge. Kept for pages written for 0.1.7 to 0.2.1,
+     when wide elements were centred on the text and used it as their margin-left. */
   --kern-wide-shift: 0rem;
   display: grid;
   grid-template-columns:
@@ -242,11 +245,9 @@ body::after {
 @media (min-width: 82rem) {
   .kern-page {
     --kern-wide: calc(100% + var(--grid-gutter) + var(--grid-margin));
-    --kern-wide-shift: calc((var(--grid-gutter) + var(--grid-margin)) / -2);
     grid-template-columns:
       minmax(0, 1fr)
-      [rail-start] var(--grid-margin)
-      [text-start] var(--grid-measure)
+      [rail-start text-start] var(--grid-measure)
       [text-end margin-start] var(--grid-margin)
       [margin-end] minmax(0, 1fr);
     column-gap: var(--grid-gutter);
@@ -259,10 +260,9 @@ body::after {
   grid-column: text-start / text-end;
 }
 
-/* Anything a page wants at the wide width, centred on the text column. */
+/* Anything a page wants at the wide width: from the text's left edge into the margin. */
 .kern-article .kern-wide {
   width: var(--kern-wide);
-  margin-left: var(--kern-wide-shift);
 }
 
 /* A wide element reaches into the margin, where a note from the paragraph before may still hang:
@@ -691,7 +691,6 @@ body::after {
 
 .kern-figure.kern-wide {
   width: var(--kern-wide);
-  margin-left: var(--kern-wide-shift);
 }
 
 .kern-figure > .kern-tag {
@@ -1050,7 +1049,6 @@ body::after {
 
 .kern-article table {
   width: var(--kern-wide);
-  margin-left: var(--kern-wide-shift);
   border-collapse: collapse;
   border-top: var(--stroke-hairline) solid var(--color-line-strong);
   font-variant-numeric: tabular-nums;

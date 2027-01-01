@@ -69,10 +69,10 @@ and `tokens/dist/<theme>.json` (resolved values). The build fails if any text co
   display 5. Line heights snap to a 4 px unit. With base 20 and ratio 1.25: 13/20, 16/24, 20/32, 25/36, 31.5/40,
   49/56, 61/64.
 - **Space:** 4, 8, 12, 16, 24, 32, 48, 64, 96, 128.
-- **Grid (≥ 1312 px):** margin 232 · gutter 48 · text 680 · gutter 48 · margin 232, the text in the centre. Notes
-  hang in the right margin. `wide` is 960 (text + one margin) and is centred on the text, so it reaches 140 to
-  each side. Under 1312 the margins fold away; under 720 everything is one column with 20 px padding. The
-  contents rail is outside the grid: lines at the window's left edge, on desktop only.
+- **Grid (≥ 1312 px):** text 680 · gutter 48 · margin 232, the three together centred on the page. Text, headings,
+  figures and tables share the left edge; notes hang in the margin. `wide` is 960 (text + gutter + margin), so it
+  reaches to the right only. Under 1312 the margin folds away; under 720 everything is one column with 20 px
+  padding. The contents rail is outside the grid: lines at the window's left edge, on desktop only.
 - **Colour:** each theme gives a neutral hue, an accent hue and a canvas per mode. Every other colour is solved
   in OKLCH for a contrast ratio against the least favourable surface: text 13 / 7 / 4.7, rules 1.35, strong lines
   3.1, accent ink 5.5. Also generated: raised, sunken and soft surfaces, four status colours with soft tints, six
@@ -296,7 +296,9 @@ only be added for an AI client that has no shell.
 - **Languages:** `content.mdx` + `content.<code>.mdx`, one route (`route.astro`), helpers in
   `languages.ts`; a folder per language with relative links both ways. Kern supplies the mechanism; which
   languages, and the translation, belong to the page. `kern check` runs every language.
-- **Layout:** the text column is centred on the page and wide elements are centred on it. The contents rail is a
+- **Layout:** one left edge for text, headings, figures and tables; wide elements reach right, into the notes'
+  margin, and text plus margin are centred on the page (0.2.2; from 0.1.7 to 0.2.1 wide elements were centred on
+  the text, which left the text stepped in on both sides). The contents rail is a
   line for each section at the window's left edge (desktop only), naming a section while the pointer is on its line.
 - `kern serve` and `kern check` share `dist`: while serve runs it announces itself in `.kern/serve.json`, and
   check, shot and build use what it built instead of building beside it.

@@ -320,9 +320,10 @@ a reader may see it before the script loads.
 - Keep `contents` in the front matter in step with the sections: every entry's `id` is a `<Section id>`. Leave
   `contents: []` for a page without a rail. The rail is a line for each section at the window's left edge, on
   desktop only; a line shows its label while the pointer is on it, so keep labels short.
-- A wide element (`<Figure wide>`, a table) is centred on the text column and reaches equally to both sides. For a
-  component of your own at that width, give its outer element the class `kern-wide`, or set
-  `width: var(--kern-wide); margin-left: var(--kern-wide-shift);`. Nothing may reach the window's left edge.
+- Text, headings, figures and tables share one left edge. A wide element (`<Figure wide>`, a table) is the text
+  column plus the margin beside it, so it reaches to the right only. For a component of your own at that width,
+  give its outer element the class `kern-wide`, or set `width: var(--kern-wide);`. Nothing may reach left of the
+  text's edge.
 - Keep facts from the source exact: numbers, names, dates, code. Don't invent data to fill a block; drop the block.
 - Use real typography in prose: curly quotes and apostrophes (’ “ ”), an en dash for ranges, × for "by".
 

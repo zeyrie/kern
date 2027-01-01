@@ -5,6 +5,17 @@ pages with it. Versions before 0.1.7 are on the [releases page](https://github.c
 
 After upgrading (`brew upgrade kern`), run `kern init` once in each project to refresh its skill and instructions.
 
+## 0.2.2
+
+### The page
+
+- **One left edge.** Text, headings, tables, figures and code now start at the same line. Wide figures and tables
+  reach to the right only, into the margin where notes hang, and the text with that margin is centred on the page.
+  Since 0.1.7 wide elements were centred on the text, which left every paragraph stepped in on both sides of the
+  table or figure next to it. Nothing changes size: text is 680 px wide and wide elements 960 px, as before.
+- **For a page's own components at the wide width:** nothing to do. `margin-left: var(--kern-wide-shift);` may stay
+  or go; the variable is now always zero.
+
 ## 0.2.1
 
 ### Commands
