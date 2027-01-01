@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { KernError, MARK, config, configFile, findProject, isName, kitDir, modulesDir, pagesHome, pagesIn, root, settings, show, tokensDir, version } from './paths.mjs';
+import { KernError, MARK, checkout, config, configFile, findProject, isName, kitDir, modulesDir, pagesHome, pagesIn, root, settings, show, tokensDir, version } from './paths.mjs';
 
 const starter = path.join(root, 'starter');
 export const THEME = 'relay';
@@ -95,7 +95,7 @@ const isKerns = (text) => /^---\n(?:.*\n)*?name: kern\n/.test(text);
  * touches a folder that is a link or a skill that is not Kern's.
  * @returns {{ places: { place: string, state: 'current' | 'outdated' | 'missing' | 'linked' | 'other' }[], wrote: string[], removed: string[], left: string[] }}
  */
-export function globalSkill({ install = false, remove = false } = {}) {
+export function globalSkill({ install = false, remove = false, refresh = false } = {}) {
   const text = skillText();
   const wrote = [];
   const removed = [];
@@ -114,7 +114,7 @@ export function globalSkill({ install = false, remove = false } = {}) {
     const name = `~/${place}`;
     if (state === 'linked' || state === 'other') {
       if (install || remove) left.push(name);
-    } else if (install && state !== 'current') {
+    } else if ((install && state !== 'current') || (refresh && state === 'outdated')) {
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(file, text);
       wrote.push(name);
@@ -125,6 +125,22 @@ export function globalSkill({ install = false, remove = false } = {}) {
     }
   }
   return { places: SKILL_DIRS.map((place) => ({ place: `~/${place}`, state: look(place).state })), wrote, removed, left };
+}
+
+/**
+ * After an upgrade: bring a skill for every folder that is from another version of Kern up to this one. Only a
+ * copy the user installed is rewritten; none is added. An install does this on every command; a checkout does
+ * not, so that working on Kern never rewrites the user's skill (KERN_SKILL_REFRESH=1 makes it, for the tests).
+ * It never fails a command: a home that cannot be written is left for `kern doctor` to report.
+ * @returns {string[]} the places it rewrote
+ */
+export function refreshGlobalSkill() {
+  if (checkout && !process.env.KERN_SKILL_REFRESH) return [];
+  try {
+    return globalSkill({ refresh: true }).wrote;
+  } catch {
+    return [];
+  }
 }
 
 /** Write what an agent needs to find its way: the skill, AGENTS.md, CLAUDE.md, .gitignore. Never replaces the user's own AGENTS.md. */

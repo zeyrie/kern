@@ -58,7 +58,9 @@ on a folder given as the argument.
   of a page in it; a path (`./x`, `.`) is still taken as written. The tests run without it (`helpers.mjs`).
 - `./kern skill [--global | --remove]` — the skill for every folder: `--global` writes `skill/SKILL.md` into the
   user's `~/.agents/skills/kern` and `~/.claude/skills/kern` (`globalSkill` in `project.mjs`); a link or another
-  skill of that name is left alone. `kern doctor` says when it is outdated. `KERN_HOME` moves the home (the tests).
+  skill of that name is left alone. An installed Kern brings an outdated copy up to date on its next command
+  (`refreshGlobalSkill`); a checkout doesn't, so `./kern` never rewrites the user's skill, and there `kern doctor`
+  says when it is outdated. `KERN_HOME` moves the home and `KERN_SKILL_REFRESH=1` makes a checkout refresh (the tests).
 - `./kern migrate [dir]` — turn a page made on `master` (own `package.json`, route in `src/pages`) into a project.
 - `./kern doctor [dir]` — what works here and what unblocks the rest: Node, the build, a browser, the project, its
   copy of the kit, its skill.

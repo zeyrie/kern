@@ -43,8 +43,9 @@ const HELP = `kern — a designed, interactive web page from your content
   kern catalog [block]                             the blocks, or one block's props and example
   kern skill [--global | --remove]                 the skill for every folder: --global writes Kern's skill where
                                                    agents look for your own skills (~/.agents/skills, ~/.claude/skills),
-                                                   so an agent started anywhere can make a page; run it again after
-                                                   an upgrade. --remove takes it away. Without a flag: where it is
+                                                   so an agent started anywhere can make a page; after an upgrade
+                                                   the next kern command brings it up to date. --remove takes it
+                                                   away. Without a flag: where it is
   kern custom [dir | --all]                        the components this page has added that the kit lacks; --all
                                                    looks at every page in the pages folder and puts the ones
                                                    that several pages share first
@@ -229,6 +230,12 @@ function showBlock(b) {
 }
 
 try {
+  // The skill for every folder follows the Kern that runs: a copy from another version is brought up to this one.
+  // Said on stderr, so --json output stays what it was.
+  if (command && command !== 'help' && !flags.help && !flags.remove) {
+    const refreshed = kern.refreshGlobalSkill();
+    if (refreshed.length) process.stderr.write(`Kern's skill in ${refreshed.join(' and ')} was from another version: brought up to Kern ${kern.version}.\n`);
+  }
   if (flags.version) {
     print(kern.version);
   } else if (flags.help || !command || command === 'help') {
@@ -249,7 +256,7 @@ try {
       if (flags.global && !r.wrote.length && !r.left.length) lines.push('The skill in every folder is this Kern\'s already.');
       if (flags.remove && !r.removed.length && !r.left.length) lines.push('There was no skill of Kern\'s to remove.');
       lines.push('The skill for every folder:', ...r.places.map((k) => `  ${k.place}/SKILL.md  ${words[k.state]}`));
-      if (r.places.some((k) => k.state === 'current')) lines.push('Agents started in any folder (OpenCode, Claude Code, Codex, Cursor) now know Kern. After brew upgrade kern, run kern skill --global again. A project keeps its own copy, which kern init refreshes.');
+      if (r.places.some((k) => k.state === 'current')) lines.push('Agents started in any folder (OpenCode, Claude Code, Codex, Cursor) now know Kern. After brew upgrade kern, the first kern command brings it up to the new version. A project keeps its own copy, which kern init refreshes.');
       else if (!flags.remove) lines.push('Install it with: kern skill --global');
       return lines.join('\n');
     });

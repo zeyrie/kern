@@ -88,7 +88,7 @@ try {
         kern doctor     what works on this machine, and what unblocks the rest
 
       For agents started outside a project to know Kern:
-        kern skill --global      (again after each upgrade)
+        kern skill --global      (once; upgrades keep it current)
 
       More: man kern, kern --help, https://github.com/zeyrie/kern
     EOS

@@ -85,6 +85,17 @@ test('kern skill --global: the skill in the user\'s own skill folders, refreshed
   assert.deepEqual(run('skill', '--global', '--json').json().wrote, ['~/.agents/skills/kern']);
   assert.equal(fs.readFileSync(agents, 'utf8'), skill);
 
+  // An installed Kern brings an outdated copy up to date on its next command, says so on stderr, and adds none.
+  fs.writeFileSync(agents, skill.replace('# Writing a Kern page', '# Writing a Kern page, as it was'));
+  fs.rmSync(path.dirname(claude), { recursive: true });
+  const next = kernWith({ KERN_HOME: home, KERN_SKILL_REFRESH: '1' }, folder('anywhere'), 'pages', '--json');
+  assert.match(next.err, /~\/\.agents\/skills\/kern was from another version/);
+  assert.doesNotThrow(() => next.json(), 'the note is not in the --json output');
+  assert.equal(fs.readFileSync(agents, 'utf8'), skill);
+  assert.ok(!fs.existsSync(claude), 'a place without the skill gets none');
+  assert.equal(kernWith({ KERN_HOME: home, KERN_SKILL_REFRESH: '1' }, folder('anywhere'), 'pages', '--json').err, '', 'and is silent once it is current');
+  run('skill', '--global');
+
   // Someone else's skill of that name, and a folder that is a link, are left exactly as they are.
   fs.writeFileSync(claude, '---\nname: kerning\ndescription: Letter spacing.\n---\nMine.\n');
   fs.rmSync(path.dirname(agents), { recursive: true });
@@ -94,6 +105,7 @@ test('kern skill --global: the skill in the user\'s own skill folders, refreshed
   const kept = run('skill', '--global', '--json').json();
   assert.deepEqual(kept.wrote, []);
   assert.deepEqual(kept.places.map((k) => k.state), ['linked', 'other']);
+  kernWith({ KERN_HOME: home, KERN_SKILL_REFRESH: '1' }, folder('anywhere'), 'pages', '--json');
   assert.equal(fs.readFileSync(path.join(theirs, 'SKILL.md'), 'utf8'), 'linked');
   assert.match(fs.readFileSync(claude, 'utf8'), /Mine/);
   assert.deepEqual(run('skill', '--remove', '--json').json().removed, []);

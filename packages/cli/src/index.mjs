@@ -8,9 +8,9 @@ import { lint } from './lint.mjs';
 import { gallery } from './gallery.mjs';
 import { baselines, baselineDir, checkLabel, diffAll, diffProject, saveBaseline } from './diff.mjs';
 import { announce, rebuiltSince, servedBuild, withdraw } from './serving.mjs';
-import { formats, globalSkill, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
+import { formats, globalSkill, refreshGlobalSkill, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
-export { KernError, lint, init, migrate, pages, globalSkill, gallery, formats, themes, version, diffAll, baselines };
+export { KernError, lint, init, migrate, pages, globalSkill, refreshGlobalSkill, gallery, formats, themes, version, diffAll, baselines };
 
 const starter = path.join(root, 'starter');
 const astroBin = path.join(modulesDir, 'astro', 'bin', 'astro.mjs');

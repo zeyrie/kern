@@ -17,6 +17,14 @@ After upgrading (`brew upgrade kern`), run `kern init` once in each project to r
 - Nothing to change in a page: scenes look neutral after upgrading, and `tone` is optional. Pictures saved as a
   baseline before 0.2.3 show every Scene's links and packets as changed once.
 
+### Commands
+
+- **The skill for every folder keeps itself current.** After `brew upgrade kern`, the first `kern` command you run
+  brings a skill installed with `kern skill --global` up to the new version and says so in one line. Until now it
+  stayed at the old version until you ran `kern skill --global` again. Only a copy you installed is updated: Kern
+  adds none, and a link or another skill of that name is still left alone.
+- Projects are as before: each keeps its own copy of the skill, which `kern init` refreshes.
+
 ## 0.2.2
 
 ### The page
