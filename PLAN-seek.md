@@ -336,107 +336,127 @@ fields; if it does, the test is extended to require `marks` on blocks that have 
 
 ## 3. CLI changes, file by file
 
-### 3.1 `packages/cli/src/moments.mjs` (new): the code shared by shot and check
+### 3.1 `packages/cli/src/moments.mjs` (new): the code shared by shot and check (as built, U3)
 
-- `SEEK_INIT`: the init script, `window.kernStill = true; window.kernSeek = true;`.
-- `settleFigure(page, locator)`: two frames; every finite animation and transition under the figure finished
-  (`el.getAnimations({ subtree: true })`, `finish()`), infinite ones paused at time 0, SMIL `pauseAnimations()` and
-  `setCurrentTime(0)` in its SVGs. Repeated while finishing starts new ones (at most 5 times), then two frames. This
-  is the proving harness's settle, which measured 0 differing pixels between runs. It replaces `settle()`'s 4 s wait
-  (`browser.mjs:25`) for figure pictures. Whole-page slices keep `settle()` until a baseline diff shows the new one
-  changes nothing there; then both use the new one.
-- `clocks(page)`: every `[data-kern-steps], [data-kern-clock]` in page order, with kind (the classes
-  `browser.mjs:309` already reads), name, whether it has a clock, and its marks once hydrated.
-- `waitForClock(locator, 10_000)`.
-- `resolveMoment(clock, value)`: `1200` or `1200ms` gives ms; `50%` gives a share of `total`; `start` and `end`; a
-  mark name. An unknown name throws a `KernError` listing the figure's marks.
-- `figureRules(el, { mobile })`, run in the page at each moment. It returns plain issues:
-  - everything `sceneFit` (`browser.mjs:34`) does, moved here unchanged;
-  - **`figure/spill`**: something drawn past the figure's box horizontally. For each element it measures the part
-    its clipping ancestors leave visible, and skips `.kern-sr`, `.kern-warp`, hidden elements and closed
-    `<details>`. This is the "3 px past a figure" fault.
-  - **`figure/wrap`**: a `.kern-tag`, `.kern-scene-status`, `[data-kern-step]` or `[data-kern-fit]` element whose
-    content is taller than 1.6 line heights. These are labels meant to stay on one line. This is the "step labels
-    wrapping" fault. `[data-kern-fit]` also keeps today's width test.
-  - **`layout/overflow`**: the page scrolling sideways at this moment (`document.documentElement.scrollWidth`). This
-    is the "seven step tabs at 1024" fault, which overflowed the page only mid-play.
-  - **`layout/spill`** inside the figure: `inspect()`'s own-text test (`browser.mjs:165`) limited to the figure,
-    without its `.kern-scene`, `.kern-trace` exclusion. The kit's figures are covered by the rules above.
-- `contrastAt(page, locator)`: axe with only `color-contrast`, scoped to the figure (`{ include: [selector] }`).
-  It goes to `a11y/color-contrast`, as today, with the moment named.
-- `purityProbe(...)` (§1.5).
+- `SEEK_INIT`: the init script, `window.kernStill = true; window.kernSeek = true`. Every variant of the check
+  loads with it (it replaced the `kernStill` script); `kern shot` loads with it when a step is `--seek`.
+- `FIGURES`: `[data-kern-steps], [data-kern-clock]` that are not inside another match, in page order. `k` in
+  `scene-<k>-…` numbers these; for pages with only kit figures it is the old numbering.
+- `kindOf(el)`: Trace, Scene, Sequence, Gates, Cycle from the kit's class names, else Figure.
+- `figureList(page)`: `[{ index, kind, name, clock, stepped, hasSteps, clockIndex }]` (`clockIndex`: the place
+  among every `[data-kern-clock]`, for the `--at '[data-kern-clock] >> nth=<i>'` in fixes).
+- `waitForClock(locator, 10_000)` → `{ name, total, marks: [{ name, at }] }` in time order, or null.
+- `resolveMoment(clock, value)`: `1200`, `1200ms`, `50%`, `start`, `end`, a mark name; an unknown name throws a
+  `KernError` listing the marks with their ms.
+- `settleFigure(locator)`: up to five rounds of two frames, then every finite animation under the figure
+  `finish()`ed, infinite ones paused at 0, SVG `pauseAnimations()` and `setCurrentTime(0)`; it stops when a round
+  finished nothing, then two frames. Whole-page slices keep `settle()`.
+- `seekTo(locator, ms)`: `kernClock.seek(ms)` raced against 5 s (a `clock/seek` error instead of a hung check), then
+  `settleFigure`.
+- `sceneFit(scene)`: moved here unchanged; `browser.mjs` imports it for the step clicks.
+- `figureRules(el)`, in the page, at each moment (`rulesAt` puts `sceneFit` into the page first, as source over
+  the debugging protocol, so a page's script policy cannot stop it):
+  - everything `sceneFit` returns, as `scene/fit`;
+  - **`figure/spill`**: an element's visible box (its rect cut by every ancestor up to the figure whose `overflow-x`
+    is not `visible`) reaching more than 1 px past the figure's left or right edge. It skips `.kern-sr`,
+    `.kern-warp`, elements without client rects, `display: none`, `visibility: hidden`, anything in a closed
+    `<details>`, SVG descendants, and (added in U3) anything at `opacity: 0` inside the figure. Outermost offenders
+    only, at most three.
+  - **`figure/wrap`**: a `.kern-tag`, `.kern-scene-status`, `[data-kern-step]` or `[data-kern-fit]` element that
+    contains no other of them, whose text is broken onto more than one line (counted from each text node's line
+    boxes). U3 changed two things from the first form (box height over 1.6 line heights), both after the repo's
+    pages raised false errors: the height also counted fixed-size chips (Trace's step numerals) and lists of items;
+    and labels that wrap at rest are the page's design, not a moment's fault (a figure's title on a phone, a Trace
+    code line wrapping in a narrow transcript). So each figure is first seen at rest (`seek(total)`), and a wrap is
+    reported only where rest does not have it, except a step button's label, which is reported even when it wraps
+    at rest too (the "step labels wrapping" fault).
+  - **`layout/overflow`**: `document.documentElement.scrollWidth > innerWidth + 1` at this moment.
+  - (`layout/spill` inside the figure, §3.1 of the first plan, was not built: the rules above covered every fault the
+    proving page found, and it fired on nothing the others did not.)
+- `contrastAt(page, locator)`: axe `color-contrast` on the figure element. U3 leaves out text the figure dims at that
+  moment (an opacity under 1 on it or an ancestor inside the figure): the kit dims a step not reached yet or one
+  already done (Trace on the phone at 2.0:1, Gates' unlit rows at 1.9:1), and the same text is checked at full
+  strength at rest. This is a judgement call, listed for the owner; without it the two example pages fail.
+- `figurePng`, `capturing(page, on)`: the probe's in-memory PNG, and `data-kern-capture` on or off. The sweep hides
+  the page bar once per figure rather than around each picture.
+- `probeMarks(marks)`, `purityProbe(locator, marks, pictures)`: §1.5, byte for byte (`Buffer.equals`).
+- **Partial raster off** (`chromium.mjs: launch`, `--disable-partial-raster`): found in U3. With it on, Chromium
+  repaints only what changed and rounds anti-aliased edges next to it differently, by up to 11/255 on up to 20
+  pixels, so a mark reached twice gave different bytes and the probe fired on the kit's own Scene and Cycle. With it
+  off, every mark of all five figures and the example page's Scene is byte-equal forwards and backwards. Whole-page
+  pictures against a baseline made without it: 0 changed; some bytes differ within tolerance ("under": slices 0.007 %
+  at most, step pictures 0 %).
 
 Messages name the figure and the moment, and the fix gives the command that shows it:
-`Scene (played figure 2 on the page), at step-3-send (4,150 ms) on the phone: "queued for retry" is wider than its
-panel.` with the fix `… See it: kern shot --at '[data-kern-clock] >> nth=1' --seek step-3-send --phone`.
+`Scene (playable figure 2 on the page), at step-3-send (4150 ms) on the phone: "queued for retry" is wider than its
+panel.`, fix `… See it: kern shot --at '[data-kern-clock] >> nth=1' --seek step-3-send --phone`.
 
-### 3.2 `packages/cli/src/shot.mjs` and `index.mjs: shot`
+### 3.2 `packages/cli/src/shot.mjs` and `cli.mjs: shot` (as built)
 
-- There is a new step, `{ do: 'seek', value }`, in the same ordered list as `play`, `click` and the others, so
-  `--seek step-2 --hover '.x'` works. It needs a figure: the clock at `--at`, or inside it, or around it (`closest`).
-  Without `--at`, the page's only clock; with several, a usage error listing them.
-- When any step is `seek`, the page is loaded with `SEEK_INIT`. The figure is scrolled into view, the handle awaited,
-  `seek` awaited, then `settleFigure`. Other shots run as today.
-- **`--seek all`** writes one picture per mark into `.kern/shot/<figure>/<NN>-<mark>.png` and returns the list.
-- `--still` stays. `--seek` implies it.
-- `cli.mjs`: parse `--seek <v>` into the ordered step list (where `--play`, `--click` and the others are built,
-  around `cli.mjs:216`). Validate the form before building (exit 2 on `--seek ''`, or on a value that is neither a
-  number, a share nor a mark-shaped name).
+- A new ordered step `{ do: 'seek', value }` (`--seek`, multiple), so `--seek step-2 --hover '.x'` works.
+  `cli.mjs` checks its form before anything is built: `/^(\d+(ms)?|\d+(\.\d+)?%|all|[a-z0-9]+(-[a-z0-9]+)*)$/`, at
+  most 40 characters, else exit 2 with `--seek needs a mark name, a time (1200, 1200ms) or a share (50%), got "…".`
+- Any seek step: the page loads with `SEEK_INIT` (so `--still` is implied). The clock: `--at`'s element if it has
+  `data-kern-clock`, else its closest one, else the first inside it; without `--at`, the page's only clock, and the
+  picture is of that figure. None or several: a `KernError` listing `[data-kern-clock] >> nth=<i> (<kind> "<name>")`.
+  Then scroll, wait for the handle (10 s, else "never woke up" with the `client:visible` fix), `resolveMoment`,
+  `seekTo`. No 350 ms wait after a seek: it is settled.
+- `--seek all` (the only seek): one PNG per mark in time order into `.kern/shot/<name or figure-<i+1>>/<NN>-<mark>.png`;
+  with `--out`, an error. Returns `{ files, file: files[0], width, height, errors }`.
 
-### 3.3 `packages/cli/src/browser.mjs` and `index.mjs: check`: the moment sweep
+### 3.3 `packages/cli/src/browser.mjs` and `index.mjs: check`: the moment sweep (as built)
 
-**How it fits the step-shot code.** The `if (v.scenes)` block (`browser.mjs:303-335`) becomes a loop over
-`clocks(page)`, with four phases per figure:
+Every variant loads with `SEEK_INIT`. In the variants that click steps or sweep, a loop over `figureList(page)`, per
+figure:
 
-1. **Hydrate:** scroll it into view. With `data-kern-clock`, wait for the handle (`clock/hydrate` after 10 s).
-2. **Steps** (when it has step buttons): click each and assert `aria-current`, the `scene/steps` rule, as today.
-   Take the picture per step *only for figures without a clock*. For clocked figures, the `step-N` marks give pictures
-   with the same names.
-3. **Moments** (when it has a clock): for each mark in time order: `seek`, `settleFigure`, `figureRules`,
-   `contrastAt`, and in shot variants the element picture `scene-<k>-<mark>-<desktop|mobile>.jpg`. Kit figures keep
-   their file names for `step-N`; moments inside a step add `scene-1-step-2-send-desktop.jpg`.
-4. **Purity probe** (at 1440 only), then `seek(total)`.
+1. **Hydrate:** scroll it into view; with `data-kern-clock` and moments on, wait for the handle (`clock/hydrate`
+   error after 10 s; its sweep is skipped).
+2. **Steps**, exactly as before, in the `scenes` variants: click each step button, `scene/steps`, `scene/fit`, and the
+   picture `scene-<k>-step-<N>-<desktop|mobile>.jpg`. Step pictures stay for every figure, clock or not, so every
+   picture made before keeps its name and content (a step's still and its played end differ on some figures, §2.2,
+   and both are worth seeing).
+3. **Moments** (the variant sweeps and the figure has a clock): the page bar hidden; the figure seen at rest
+   (`seek(total)`, for `figure/wrap`); then for each mark in time order `seekTo`, `figureRules`, `contrastAt` (not in
+   the 1024 and 1800 variants), and in the `scenes` variants the picture
+   `scene-<k>-at-<mark>-<desktop|mobile>.jpg` (language prefix as before), for every mark including `step-N`.
+4. **Purity probe** in desktop-light: PNGs at the first, middle and last-but-one marks during the sweep, then again in
+   reverse order; any difference is the `clock/pure` warning. Finally `seek(total)`.
 
-The page loads with `SEEK_INIT` instead of the `kernStill` script at `browser.mjs:234`. For a page without clocks
-that is the same page. The figure index `k` counts `[data-kern-steps], [data-kern-clock]` together in page order. A
-page with only kit figures keeps its numbers; a page that adds clocks to its own figures gets numbers for them.
+Once per page in desktop-light: `clock/missing` (a `[data-kern-play]` with no `[data-kern-clock]` around it, named
+by its figure or "A figure"), `clock/marks` (no marks, or only `step-N` ones and no step buttons; or more than 60).
 
-**Which variants sweep (defaults):**
+**Which variants sweep:**
 
-| Variant | Today | Default after this plan | `--thorough` |
-|---|---|---|---|
-| desktop-light 1440 | step clicks + shots | moments: rules + contrast + shots | same |
-| mobile-light 390 | step clicks + shots | moments: rules + contrast + shots | same |
-| desktop-dark 1440, mobile-dark 390 | rest only | rest only | + moments: contrast only |
-| 1024 × 1000, 1800 × 1100 light (new, sweep only, no whole-page slices) | none | none | moments: rules only |
-| reduced motion | rest only | rest only | rest only |
+| Variant | Default | `--thorough` |
+|---|---|---|
+| desktop-light 1440, mobile-light 390 | steps + moments: rules, contrast, pictures | same |
+| desktop-dark 1440 | rest only | + moments: rules, contrast |
+| mobile-dark 390, reduced motion | rest only | rest only |
+| narrow-light 1024 × 1000, wide-light 1800 × 1100 (`sweepOnly`) | not run | at-rest `inspect()` + moment rules; no slices, whole-page axe, steps or pictures, and no `heights` |
 
-**Defaults:** the sweep is part of every `kern check`; it replaces the step loop it grows out of. `--no-moments`
-skips it while drafting and says "moments not checked" in the summary, like `--no-browser` says "NOT A FULL CHECK".
-A check with `--no-moments` is not a full check (`check.json` `full: false`). `--thorough` adds the widths where the
-proving page's faults were (1024, 1800) and contrast in dark. The skill asks for it once before calling a page with
-its own played figures done (decision O2).
+`--no-moments`: no sweep anywhere (step clicks and step pictures still happen), `moments: null` in the result,
+`check.json` `full: false`, and the line "Moments inside played figures were not checked (--no-moments): not a
+full check." The human output adds "Moments: <visited> visited in <n> played figure(s) (<s> s)."
 
-**What it costs (estimated, to be measured in U3; the numbers go into PLAN.md):**
+`--json` gains `moments: { figures: [{ index, kind, name, total, marks, ms }], visited, ms }`: `figures` and each
+figure's `ms` (its sweep and probe) from desktop-light; `visited` counts the marks visited in every variant (the
+probe's and the at-rest seeks are not counted); `ms` is all sweeping in all variants.
 
-- Per moment per variant: seek with two frames (~35 ms), settle (~20–40 ms), rules (~10–30 ms), contrast on the
-  figure (~60–200 ms), JPEG element picture (~40–80 ms): **about 0.15–0.35 s**. The proving harness shot 2,643
-  pictures in 283 s with four contexts, including loads and builds: about 0.43 s per picture per context. Kern's
-  sweep does less per moment (no PNG, one figure on the page already loaded).
-- Each extra `--thorough` variant costs a page load and scroll: about 2–4 s.
+**What it costs (measured in U3, Jan 1, 2027, one Mac, a sequential check, wall time of `./kern check`):**
 
-| Page | Moments (2 sweep variants) | Added to `kern check` | With `--thorough` |
-|---|---|---|---|
-| `cache-explainer` (one Scene, 4 steps, ~10 marks) | 20 | **~3–6 s**, minus today's step settles (about 2–4 s): **close to nothing** | +10–15 s |
-| `trace-effects` (Trace, Sequence, Scene, ~45 marks) | 90 | **~15–30 s** | +40–70 s |
-| A long page with ten played figures, ~20 marks each | 400 | **~60–140 s** | +4–6 min |
+| Page | `--no-moments` | default | `--thorough` | marks visited (default / thorough) | sweep time (default / thorough) |
+|---|---|---|---|---|---|
+| `cache-explainer` (one Scene, 12 marks) | 15.0 s | 21.2 s (+6.2) | 29.5 s (+14.5) | 24 / 60 | 6.1 s / 11.7 s |
+| `trace-effects` (three Traces, a Scene, a Sequence, 59 marks) | 41.0 s | 75.8 s (+34.8) | 108.3 s (+67.3) | 118 / 295 | 34.6 s / 63.3 s |
+| five-figure fixture (33 marks) | 19.6 s | 39.0 s (+19.4) | 57.8 s (+38.2) | 66 / 165 | 19.4 s / 35.8 s |
 
-Today a check of an example page takes about 20 s. For a typical page the sweep stays within its time. For a long
-page it adds a minute or two, against the 92 minutes real-time play took. If U3 measures more than 60 s added on
-`trace-effects`, U3 also runs variants in parallel contexts (`--jobs`, default 2, as the harness ran 4). Until then
-the check stays sequential.
+About 0.2–0.3 s per moment per variant, as estimated. The sweep adds 35 s on `trace-effects`, under the 60 s that
+would have called for parallel variants, so the check stays sequential.
 
-`--json` gains `moments.ms` and a per-figure time, so a slow figure can be seen.
+**What the sweep found on the repo's pages:** the default check passes on both. `--thorough` finds real faults in
+the kit's Scene at 1024 px on both pages: panel text wider than its panel (`cache-control: 60 s`, `Receiving`, code
+lines in trace-effects' Scene) and the step labels "Origin renders" and "Stored at edge" wrapping (which they do
+at rest at that width too). They are left for a kit change; nothing in U3 changes the kit.
 
 ### 3.4 `packages/cli/src/diff.mjs` (new), `index.mjs: diff`, `check --baseline`
 
@@ -504,12 +524,12 @@ fails with a `KernError` that names `kern doctor`, and `doctor` gains an "images
 
 ### 3.5 `cli.mjs`, `man/kern.1`, help text
 
-- `check`: `--baseline [label]`, `--all`, `--no-moments`, `--thorough`.
-- `shot`: `--seek <ms|N%|mark|all>` in the steps list.
+- `check`: `--baseline [label]`, `--all`, `--no-moments`, `--thorough` (help and man page, one line each).
+- `shot`: `--seek <mark | ms | 50% | all>` in the steps list.
 - `diff`: a new command line in the help, the man page and `AGENT-GUIDE.md` (the tests check that all three name the
   same commands).
-- Print for `check`: "Moments: 46 of 4 figures at 2 widths (18 s)". Print for `diff`: "12 of 310 pictures changed;
-  report: .kern/diff/before/index.html; the changes: .kern/diff/before/*.png".
+- Print for `check`: "Moments: 24 visited in 1 played figure(s) (6.1 s)." Print for `diff`: "12 of 310 pictures
+  changed; report: .kern/diff/before/index.html; the changes: .kern/diff/before/*.png".
 
 ---
 
