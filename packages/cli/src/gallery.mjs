@@ -4,14 +4,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { KernError, cacheDir, pagesHome, show, tokensDir, version } from './paths.mjs';
+import { cacheDir, pagesHomeOrThrow, show, tokensDir, version } from './paths.mjs';
 import { pages } from './project.mjs';
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const day = (file) => (fs.existsSync(file) ? fs.statSync(file).mtime.toISOString().slice(0, 10) : null);
 
 // Token variables only, as in the kit: the gallery follows the theme, and light or dark with the system.
-const CSS = `
+export const CSS = `
 *{box-sizing:border-box}
 body{margin:0;padding:var(--space-8) var(--grid-page-padding);background:var(--color-surface-canvas);color:var(--color-text-primary);font-family:var(--font-text);font-size:var(--text-small);line-height:var(--leading-small)}
 header,main{max-width:var(--grid-full);margin:0 auto}
@@ -36,8 +36,7 @@ h2{margin:0;font-size:var(--text-body);line-height:var(--leading-body);font-weig
  *   built: boolean, cover: boolean, edited: string | null, checked: string | null }[] }}
  */
 export function gallery() {
-  const home = pagesHome();
-  if (!home) throw new KernError('The gallery shows the pages in your pages folder, and none is set.', 'Set it: kern pages <folder>');
+  const home = pagesHomeOrThrow();
   const list = pages().pages.map((p) => {
     const dir = path.join(home, p.name);
     const index = path.join(dir, 'dist', 'index.html');

@@ -54,10 +54,16 @@ also takes the name of a page in it, from any folder. Without an argument, show 
 .B \-\-unset
 removes the setting. It is kept in ~/.config/kern/config.json.
 .TP
-.BR check " [\fIdir\fR] [" \-\-draft "] [" \-\-no\-browser "] [" \-\-no\-shots ]
+.BR check " [\fIdir\fR | " \-\-all "] [" \-\-draft "] [" \-\-no\-browser "] [" \-\-no\-shots "] [" \-\-baseline " \fIlabel\fR]"
 Lint, build, look at the page in a browser on desktop and phone, in light and dark, and weigh it.
 Screenshots go to
 .IR .kern/shots/ .
+.B \-\-baseline
+saves them and their manifest as the named baseline, for
+.B kern diff
+(default label: baseline).
+.B \-\-all
+checks every page in the pages folder, one after another, and exits 1 if any page fails.
 Exits 1 on errors. Without a browser it says "NOT A FULL CHECK".
 .TP
 .BR shot " [\fIdir\fR] [" \-\-at " \fIselector\fR] [\fIsteps\fR]"
@@ -73,6 +79,27 @@ Also
 .BR \-\-dark ,
 .BR \-\-full ,
 .BR \-\-no\-build .
+.TP
+.BR diff " [\fIdir\fR] [\fIlabel\fR] [" \-\-to " \fIlabel\fR] [" \-\-all "] [" \-\-open "] [" \-\-threshold " \fIn\fR] [" \-\-tolerance " \fIp\fR]"
+Compare the last check's pictures with the baseline
+.IR label ,
+pixel by pixel, and write a report with a before | after | diff picture for each change. Exits 1 if any picture
+changed beyond tolerance.
+.B \-\-to
+compares the baseline
+.I label
+with another baseline instead of the last check.
+.B \-\-threshold
+is the per-channel difference that counts as a changed pixel (0\-255, default 16).
+.B \-\-tolerance
+is the percentage of changed pixels a picture may have and still pass (default 0.05).
+.B \-\-all
+compares every page in the pages folder and writes one overview of them.
+.B \-\-open
+opens the report in the browser.
+Without
+.IR label ,
+lists the project's saved baselines.
 .TP
 .BR build " [\fIdir\fR]"
 Build the page to
@@ -158,5 +185,9 @@ The pages folder for this command or session, over the one set with
 .TP
 .B KERN_CACHE
 Where Kern keeps its own browser and cut fonts.
+.TP
+.B KERN_BASELINES
+Folder for saved baselines, one folder per page, instead of each project's
+.IR .kern/baselines/ .
 .SH SEE ALSO
 https://github.com/zeyrie/kern

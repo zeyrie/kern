@@ -5,6 +5,17 @@ pages with it. Versions before 0.1.7 are on the [releases page](https://github.c
 
 After upgrading (`brew upgrade kern`), run `kern init` once in each project to refresh its skill and instructions.
 
+## 0.2.0
+
+### Commands
+
+- **`kern diff`** compares the pictures of the last check with a saved set, pixel by pixel, and writes a report
+  with a before | after | diff picture for each change. Save a set with `kern check --baseline <name>`. The
+  previous check is always kept as `previous`, so `kern diff previous` shows what your last edit changed.
+  Baselines are kept in the project's `.kern/` (or in `KERN_BASELINES`) and never committed.
+- **`kern check --all`** and **`kern diff --all <name>`** work on every page in the pages folder; the second
+  writes one overview of all of them.
+
 ## 0.1.7
 
 ### The page

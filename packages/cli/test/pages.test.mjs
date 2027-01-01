@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { cleanup, example, folder, kernIn, project, root } from './helpers.mjs';
+import { cleanup, example, folder, kernIn, kernWith, project, root } from './helpers.mjs';
 
 const content = (dir) => path.join(dir, 'src/content.mdx');
 const rulesOf = (r) => [...new Set(r.issues.map((i) => i.rule))].sort();
@@ -447,4 +447,53 @@ test('build: fonts are cut to the page\'s characters and still load; shot photog
   const missing = kernIn(example, 'shot', '--no-build', '--at', '.not-there');
   assert.equal(missing.code, 1);
   assert.match(missing.err, /Nothing on the page matches/);
+});
+
+test('baselines: a saved check matches the next; previous shows only the edit', () => {
+  const dir = project('baseline', '--format', 'essay');
+  const first = kernIn(dir, 'check', '--draft', '--baseline', 'before', '--json');
+  assert.equal(first.code, 0, first.err || first.out);
+  const fj = first.json();
+  assert.ok(fj.baseline.pictures > 4, JSON.stringify(fj.baseline));
+  assert.equal(fj.baseline.label, 'before');
+  assert.equal(fj.baseline.replaced, false);
+  assert.ok(fs.existsSync(path.join(dir, '.kern/shots.json')));
+
+  const second = kernIn(dir, 'check', '--draft', '--json');
+  assert.equal(second.code, 0, second.err || second.out);
+  const same = kernIn(dir, 'diff', 'before', '--json');
+  assert.equal(same.code, 0, same.err || same.out);
+  const sj = same.json();
+  assert.ok(sj.results.length > 4);
+  assert.ok(sj.results.every((r) => r.status === 'same'), JSON.stringify(sj.results.filter((r) => r.status !== 'same')));
+  const previous = kernIn(dir, 'diff', 'previous', '--json');
+  assert.equal(previous.code, 0, previous.err || previous.out);
+
+  fs.appendFileSync(content(dir), '\nAnother paragraph of plain text added after the baseline was saved, to change the page.\n');
+  const third = kernIn(dir, 'check', '--draft', '--json');
+  assert.equal(third.code, 0, third.err || third.out);
+  const after = kernIn(dir, 'diff', 'before', '--json');
+  assert.equal(after.code, 1);
+  const aj = after.json();
+  const slices = aj.results.filter((r) => /^desktop-light-/.test(r.file));
+  assert.ok(slices.some((r) => r.status === 'changed' || r.status === 'moved'), JSON.stringify(slices.map((r) => [r.file, r.status])));
+  assert.ok(aj.results.some((r) => r.triptych && fs.existsSync(path.join(dir, r.triptych))));
+});
+
+test('across the pages folder: check --all --baseline, then diff --all', () => {
+  const home = folder('home');
+  for (const name of ['one', 'two']) assert.equal(kernIn(home, 'init', name, '--format', 'essay').code, 0, name);
+  const env = { KERN_PAGES: home };
+  const checked = kernWith(env, home, 'check', '--all', '--draft', '--baseline', 'b', '--json');
+  assert.equal(checked.code, 0, checked.err || checked.out);
+  const cj = checked.json();
+  assert.equal(cj.ok, true);
+  assert.equal(cj.pages.length, 2);
+  assert.ok(cj.pages.every((p) => p.ok && p.baseline && p.baseline.label === 'b'), JSON.stringify(cj.pages));
+  const diffed = kernWith(env, home, 'diff', '--all', 'b', '--json');
+  assert.equal(diffed.code, 0, diffed.err || diffed.out);
+  const dj = diffed.json();
+  assert.ok(fs.existsSync(dj.file));
+  assert.equal(dj.pages.length, 2);
+  fs.rmSync(path.dirname(dj.file), { recursive: true, force: true });
 });

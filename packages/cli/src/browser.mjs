@@ -200,17 +200,20 @@ function inspect({ mobile, reduced }) {
 /**
  * @param {{ dist: string, outDir: string, shots?: boolean, languages?: string[] }} options `languages`: the page's
  *   other languages, each checked like the main one; their screenshots and issues carry the code
- * @returns {Promise<{ issues: object[], shots: string[], loaded: { url: string, bytes: number, first: boolean }[] }>}
+ * @returns {Promise<{ issues: object[], shots: string[], loaded: { url: string, bytes: number, first: boolean }[],
+ *   heights: Record<string, number>, browser: string }>}
  *   `loaded`: every file the page asked for, with its size as sent (text gzipped) and whether it was
- *   asked for before the reader scrolls
+ *   asked for before the reader scrolls; `heights`: each variant's page height; `browser`: its version
  */
 export async function browserChecks({ dist, outDir, shots = true, languages = [] }) {
   const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const server = await serve(dist);
   const base = `http://127.0.0.1:${server.address().port}${PREFIX}`;
   const browser = await launch();
+  const browserVersion = await browser.version();
   const found = new Map(); // de-duplicated across variants
   const saved = [];
+  const heights = {};
   let loaded = [];
   let first = new Set();
   const add = (issue, variant) => {
@@ -269,6 +272,7 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
       if (!v.reduced) await settle(page);
 
       const result = await page.evaluate(inspect, { mobile: v.width < 720, reduced: !!v.reduced });
+      heights[v.id] = result.height;
       result.issues.forEach((i) => add(i, v.id));
 
       if (!v.reduced) {
@@ -348,5 +352,5 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
     // As a host sends it: text is compressed, fonts and images already are.
     return /\.(html|css|js|mjs|json|svg|txt|xml)$/.test(file) ? zlib.gzipSync(fs.readFileSync(file)).length : fs.statSync(file).size;
   };
-  return { issues: [...found.values()], shots: saved, loaded: loaded.map((url) => ({ url: url.replace(base, '/'), bytes: bytes(url), first: first.has(url) })) };
+  return { issues: [...found.values()], shots: saved, loaded: loaded.map((url) => ({ url: url.replace(base, '/'), bytes: bytes(url), first: first.has(url) })), heights, browser: browserVersion };
 }
