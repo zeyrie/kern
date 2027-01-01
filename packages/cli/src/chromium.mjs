@@ -75,12 +75,19 @@ export async function findBrowser() {
   return null;
 }
 
-/** Launch it. Throws when `findBrowser()` would return null. */
+/**
+ * Launch it. Throws when `findBrowser()` would return null.
+ *
+ * Partial raster is off: when part of a figure changes, Chromium otherwise repaints only that part, and the repaint
+ * can round anti-aliased edges next to it differently (by up to 11/255 on a few pixels, measured), so the same moment
+ * reached twice would not give the same picture. With it off, it does, byte for byte.
+ */
 export async function launch() {
   const found = await findBrowser();
   if (!found) throw new Error('No browser to look at pages with.');
   const { chromium } = await import('playwright-core');
-  return found.own ? chromium.launch() : chromium.launch({ executablePath: found.path });
+  const args = ['--disable-partial-raster'];
+  return found.own ? chromium.launch({ args }) : chromium.launch({ executablePath: found.path, args });
 }
 
 /** What to tell someone who has no browser. */

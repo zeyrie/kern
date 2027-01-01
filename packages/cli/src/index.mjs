@@ -446,11 +446,14 @@ export async function shot(given, { build: fresh = true, ...options } = {}) {
 /**
  * Run every check on a project.
  * @param {string} [given] the project's folder; the one the command is run in when left out
- * @param {{ kit?: boolean, browser?: boolean, shots?: boolean, draft?: boolean }} [options] `draft` allows starter
- *   text; `kit` also lints Kern's kit (for work on Kern itself)
+ * @param {{ kit?: boolean, browser?: boolean, shots?: boolean, draft?: boolean, moments?: boolean, thorough?: boolean }} [options]
+ *   `draft` allows starter text; `kit` also lints Kern's kit (for work on Kern itself); `moments: false` skips the
+ *   visit to every mark of the played figures (not a full check then); `thorough` also visits them in dark and at
+ *   1024 and 1800 px
  * @returns `looked`: whether the page was looked at in a browser. A check that passes without it is not a full one.
+ *   `moments`: the played figures and the marks visited, or null when they were not.
  */
-export async function check(given, { kit = false, browser = true, shots = true, draft = false, baseline } = {}) {
+export async function check(given, { kit = false, browser = true, shots = true, draft = false, baseline, moments = true, thorough = false } = {}) {
   if (baseline !== undefined) checkLabel(baseline);
   const dir = projectDir(given);
   const slug = path.basename(dir);
@@ -464,6 +467,7 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   let heights = null;
   let browserVersion = null;
   let shotsManifest = null;
+  let swept = null;
 
   ran.push('tokens');
   const tokens = await buildTokens();
@@ -487,6 +491,7 @@ export async function check(given, { kit = false, browser = true, shots = true, 
     loaded = undefined;
     heights = null;
     browserVersion = null;
+    swept = null;
     if (tokens.ok) {
       if (attempt === 1) ran.push('build');
       try {
@@ -511,18 +516,20 @@ export async function check(given, { kit = false, browser = true, shots = true, 
         // Keep the last check's pictures as `previous` before this one writes new ones.
         if (attempt === 1 && shots) keepPrevious(dir);
         // The checks drive a real browser; if they break off, say so as a result, not as a stack trace.
-        const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) }).catch((error) => ({
+        const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir), moments, thorough }).catch((error) => ({
           issues: [{ rule: 'check/broke', severity: 'error', message: `The browser checks broke off before they finished: ${String(error.message ?? error).split('\n')[0].slice(0, 300)}`, fix: 'This is a fault in Kern\'s check, not necessarily in the page. Run kern check --no-browser to see lint and build results, and kern shot to look at the page. If one figure or block triggers it, try the page without it to find which, and report it: https://github.com/zeyrie/kern/issues' }],
           shots: [],
           loaded: undefined,
           heights: {},
           browser: null,
+          moments: null,
         }));
         issues.push(...result.issues);
         saved = result.shots;
         loaded = result.loaded;
         heights = result.heights ?? null;
         browserVersion = result.browser ?? null;
+        swept = result.moments ?? null;
       }
     }
     if (!served || !rebuiltSince(dir, served.started)) break;
@@ -570,8 +577,8 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   // A record of this check: when, how it went, and which rules fired.
   const rules = [...issues.reduce((m, i) => m.set(`${i.severity} ${i.rule}`, (m.get(`${i.severity} ${i.rule}`) ?? 0) + 1), new Map())].map(([key, count]) => ({ severity: key.split(' ')[0], rule: key.split(' ')[1], count }));
   fs.mkdirSync(path.join(dir, '.kern'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built, sizes, heights, rules }, null, 2));
-  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir), served: served?.url ?? null, ...(baseline !== undefined && { baseline: baselineSaved }) };
+  fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built && moments, sizes, heights, rules }, null, 2));
+  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir), served: served?.url ?? null, moments: swept, ...(baseline !== undefined && { baseline: baselineSaved }) };
 }
 
 /** Move the last check's pictures and manifest to the `previous` baseline, if there are any. */

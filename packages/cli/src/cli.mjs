@@ -23,10 +23,13 @@ const HELP = `kern — a designed, interactive web page from your content
                                                    --no-shots skip those parts). --baseline saves its screenshots
                                                    as a named baseline for kern diff; --all checks every page in
                                                    the pages folder
+                                                   --no-moments: skip visiting played figures' moments (drafting)
+                                                   --thorough: also visit them in dark and at 1024 and 1800 px
   kern shot [dir] [--at <selector>] [steps]        one screenshot of one thing in one state, for what check does
                                                    not photograph: a hover, a click, a figure mid-play. Steps run
                                                    in the order given: --play, --click <sel>, --hover <sel>,
-                                                   --press <key>, --type "<sel>=text", --wait <ms>. Also --phone,
+                                                   --press <key>, --type "<sel>=text", --wait <ms>, --seek <mark |
+                                                   ms | 50% | all> (a played figure at a moment). Also --phone,
                                                    --dark, --full (whole page), --still, --reduced, --lang <code>,
                                                    --out <file>, --no-build (the page as last built)
   kern diff [dir] [label] [--to <label>] [--all]   compare the last check's pictures with a saved baseline, pixel
@@ -70,6 +73,9 @@ const { values: flags, positionals, tokens } = parseArgs({
     kit: { type: 'boolean' },
     'no-browser': { type: 'boolean' },
     'no-shots': { type: 'boolean' },
+    'no-moments': { type: 'boolean' },
+    thorough: { type: 'boolean' },
+    seek: { type: 'string', multiple: true },
     baseline: { type: 'string' },
     to: { type: 'string' },
     threshold: { type: 'string' },
@@ -144,6 +150,8 @@ function showIssues(r) {
   lines.push(`${r.page}: ${r.ok ? 'passed' : 'failed'} — ${r.errors} error(s), ${r.warnings} warning(s), exit ${r.ok ? 0 : 1}. Ran: ${r.ran.join(', ')}.`);
   if (r.served) lines.push(`kern serve is running for this page (${r.served}): checked as it built it, without building again.`);
   if (r.ok && !r.looked && r.ran.includes('build')) lines.push('NOT A FULL CHECK: the page was not looked at in a browser.');
+  if (r.looked && flags['no-moments']) lines.push('Moments inside played figures were not checked (--no-moments): not a full check.');
+  if (r.moments?.visited) lines.push(`Moments: ${r.moments.visited} visited in ${r.moments.figures.length} played figure(s) (${(r.moments.ms / 1000).toFixed(1)} s).`);
   if (r.sizes) {
     const kb = (n) => (n == null ? 'n/a' : `${Math.round(n / 1000)} KB`);
     const of = (k) => `${kb(r.sizes[k])} of ${kb(r.budget[k])}`;
@@ -244,7 +252,7 @@ try {
   } else if (command === 'check') {
     const baseline = flags.baseline === true ? 'baseline' : flags.baseline;
     if (flags.baseline !== undefined && (typeof baseline !== 'string' || !LABEL.test(baseline))) badLabel(baseline);
-    const options = { kit: !!flags.kit, browser: !flags['no-browser'], shots: !flags['no-shots'], draft: !!flags.draft, ...(flags.baseline !== undefined && { baseline }) };
+    const options = { kit: !!flags.kit, browser: !flags['no-browser'], shots: !flags['no-shots'], draft: !!flags.draft, moments: !flags['no-moments'], thorough: !!flags.thorough, ...(flags.baseline !== undefined && { baseline }) };
     if (flags.all) {
       const result = await kern.checkAll(options);
       out(result, (r) => r.pages.map((p) => (p.error ? `  ${p.page}  ${p.error}` : `  ${p.page}  ${p.ok ? 'passed' : 'failed'}  ${p.errors} error(s), ${p.warnings} warning(s)${p.baseline ? `  saved as ${p.baseline.label}` : ''}`)).join('\n'));
@@ -288,9 +296,13 @@ try {
     }
   } else if (command === 'shot') {
     // The steps, in the order they were written.
-    const steps = tokens.filter((t) => t.kind === 'option' && ['click', 'hover', 'type', 'press', 'wait', 'play'].includes(t.name)).map((t) => ({ do: t.name, value: t.value }));
+    const steps = tokens.filter((t) => t.kind === 'option' && ['click', 'hover', 'type', 'press', 'wait', 'play', 'seek'].includes(t.name)).map((t) => ({ do: t.name, value: t.value }));
+    // A moment's form is checked before anything is built.
+    for (const s of steps.filter((s) => s.do === 'seek')) {
+      if (typeof s.value !== 'string' || s.value.length > 40 || !/^(\d+(ms)?|\d+(\.\d+)?%|all|[a-z0-9]+(-[a-z0-9]+)*)$/.test(s.value)) throw new UsageError(`--seek needs a mark name, a time (1200, 1200ms) or a share (50%), got "${s.value ?? ''}".`);
+    }
     const result = await kern.shot(arg, { build: !flags['no-build'], at: flags.at, steps, phone: !!flags.phone, dark: !!flags.dark, full: !!flags.full, still: !!flags.still, reduced: !!flags.reduced, lang: flags.lang, out: flags.out });
-    out(result, (r) => [`Saved ${r.file} (${r.width} × ${r.height}${steps.length ? `, after ${steps.map((s) => s.do).join(', ')}` : ''}). Look at it.`, ...r.errors.map((e) => `Script error on the page: ${e}`)].join('\n'));
+    out(result, (r) => [r.files ? `Saved ${r.files.length} pictures, one per moment, in ${r.file.slice(0, r.file.lastIndexOf('/'))}/ (${r.width} × ${r.height}). Look at them.` : `Saved ${r.file} (${r.width} × ${r.height}${steps.length ? `, after ${steps.map((s) => s.do).join(', ')}` : ''}). Look at it.`, ...r.errors.map((e) => `Script error on the page: ${e}`)].join('\n'));
   } else if (command === 'build') {
     out(await kern.build(arg), (r) => {
       const kb = (n) => `${Math.round(n / 1000)} KB`;

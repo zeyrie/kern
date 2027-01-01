@@ -54,7 +54,7 @@ also takes the name of a page in it, from any folder. Without an argument, show 
 .B \-\-unset
 removes the setting. It is kept in ~/.config/kern/config.json.
 .TP
-.BR check " [\fIdir\fR | " \-\-all "] [" \-\-draft "] [" \-\-no\-browser "] [" \-\-no\-shots "] [" \-\-baseline " \fIlabel\fR]"
+.BR check " [\fIdir\fR | " \-\-all "] [" \-\-draft "] [" \-\-no\-browser "] [" \-\-no\-shots "] [" \-\-no\-moments "] [" \-\-thorough "] [" \-\-baseline " \fIlabel\fR]"
 Lint, build, look at the page in a browser on desktop and phone, in light and dark, and weigh it.
 Screenshots go to
 .IR .kern/shots/ .
@@ -64,6 +64,10 @@ saves them and their manifest as the named baseline, for
 (default label: baseline).
 .B \-\-all
 checks every page in the pages folder, one after another, and exits 1 if any page fails.
+.B \-\-no\-moments
+skips visiting each played figure's marks (its moments mid-play): quicker while drafting, but not a full check.
+.B \-\-thorough
+also visits them in dark, and at 1024 and 1800 px wide.
 Exits 1 on errors. Without a browser it says "NOT A FULL CHECK".
 .TP
 .BR shot " [\fIdir\fR] [" \-\-at " \fIselector\fR] [\fIsteps\fR]"
@@ -73,7 +77,12 @@ One screenshot of one thing in one state. Steps run in the order given:
 .BR \-\-hover ,
 .BR \-\-press ,
 .BR \-\-type ,
-.BR \-\-wait .
+.BR \-\-wait ,
+.B \-\-seek
+.IR mark | ms | 50% | all
+(a played figure moved to a moment, paused;
+.B all
+writes one picture per mark).
 Also
 .BR \-\-phone ,
 .BR \-\-dark ,
