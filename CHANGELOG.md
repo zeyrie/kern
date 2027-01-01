@@ -5,6 +5,18 @@ pages with it. Versions before 0.1.7 are on the [releases page](https://github.c
 
 After upgrading (`brew upgrade kern`), run `kern init` once in each project to refresh its skill and instructions.
 
+## 0.2.3
+
+### Figures
+
+- **Scene's links are neutral.** A live link, a link already travelled, the stretch a packet has covered and the dots
+  at its ends are drawn in the muted ink instead of the signal orange. The packet is the one bright thing on a link:
+  the primary ink in a faint glow, so the eye follows what moves.
+- **A packet can show its outcome:** `tone: 'positive'` or `'negative'` on a link tints its packet (a 200 green, an
+  error red). The link itself stays neutral, since the same link carries the request out and the reply back.
+- Nothing to change in a page: scenes look neutral after upgrading, and `tone` is optional. Pictures saved as a
+  baseline before 0.2.3 show every Scene's links and packets as changed once.
+
 ## 0.2.2
 
 ### The page

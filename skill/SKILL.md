@@ -420,7 +420,8 @@ neighbours, and a list of steps. To plan one:
 3. For every step, give **every** panel its state: a short `status` with a `tone`, and one or two `lines` of real
    detail (the request, the key, the timing). Carry unchanged panels forward; a panel left out goes blank.
 4. For every step, give the links: which one is `active`, the `packet` travelling on it ("GET", "200", "event"),
-   `reverse: true` when it travels right to left, and a `label` for timing or what's happening.
+   `reverse: true` when it travels right to left, `tone: 'positive'` or `'negative'` on a reply whose outcome
+   matters, and a `label` for timing or what's happening. Links are neutral; only the packet carries colour.
 5. Set `initialStep` to the most telling still: it is what shows where the figure cannot play (no JavaScript,
    reduced motion) and in `kern check`'s screenshots. A reader who can play it sees the start, before anything
    has happened, under the play button.
