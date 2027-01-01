@@ -415,6 +415,18 @@ and in desktop-light and mobile-light the picture; in desktop-light the purity p
   changed and rounds anti-aliased edges beside it differently (up to 11/255 on up to 20 pixels), so a mark reached
   twice gave different bytes and the probe fired on the kit's Scene and Cycle. With it off, every mark of the five
   figures is byte-equal forwards and backwards.
+- **Entrances are not played in stills** (found while building, Jan 1): a Scene's step still came out a pixel apart
+  between two checks of an unchanged page (the resting packet's right edge; 0.048 % of the picture, just under the
+  diff's tolerance), in about one check in three on a busy machine and in 5–10 % of fresh page loads. The layout was
+  identical every time; the packet's entrance animation fades it in, and whether that left it on a compositor layer
+  of its own was decided by timing at load, so its sub-pixel edge snapped one way or the other. Switching off GPU
+  raster made no difference, nor did cancelling the finished animation; `--disable-threaded-animation` made it
+  worse. Without the entrance it was the same picture in 60 of 60 loads. So the figures' one-shot entrances (those
+  that end on the element's own style: `kern-scene-in`, `kern-packet-row`, `kern-cycle-in`, `kern-gates-land`,
+  `kern-gates-hit`, `kern-seq-in`, `kern-trace-roll-in`, `kern-trace-tick`, `kern-trace-glow`) now play only under
+  `data-kern-motion`, which the page head sets for readers who welcome motion and never in `kern check`'s stills,
+  like the Enter effects. Readers see no change. After it, ten checks in a row of the same page gave byte-identical
+  pictures, whole-page slices included (they had shown "within tolerance" noise before, from the same cause).
 - Messages name the figure and the moment ("Scene (playable figure 2 on the page), at step-3-send (4150 ms) on the
   phone"), and the fix gives the `kern shot … --seek` command that shows it.
 - **`kern shot --seek <mark | ms | 50% | all>`** is a step like `--click`, so `--seek step-2 --hover …` runs in

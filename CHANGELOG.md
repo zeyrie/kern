@@ -30,7 +30,9 @@ After upgrading (`brew upgrade kern`), run `kern init` once in each project to r
 - **`kern diff`** compares the pictures of the last check with a saved set, pixel by pixel, and writes a report
   with a before | after | diff picture for each change. Save a set with `kern check --baseline <name>`. The
   previous check is always kept as `previous`, so `kern diff previous` shows what your last edit changed.
-  Baselines are kept in the project's `.kern/` (or in `KERN_BASELINES`) and never committed.
+  Baselines are kept in the project's `.kern/` (or in `KERN_BASELINES`) and never committed. Two checks of an
+  unchanged page now give the same pictures byte for byte, so a change `kern diff` reports is a real one: in
+  `kern check`'s stills the figures' entrance animations are no longer played (readers still see them).
 - **`kern check --all`** and **`kern diff --all <name>`** work on every page in the pages folder; the second
   writes one overview of all of them. `kern check --all` prints one line per page and exits 1 if any page has an
   error.
