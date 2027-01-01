@@ -1,5 +1,6 @@
 ---
-// The contents rail. Shown on wide screens; marks the section being read.
+// The contents rail: a line for each section at the window's left edge, on desktop only. It marks
+// the section being read, and a line shows its section's name while the pointer is on it.
 interface Props {
   items: { id: string; label: string }[];
   label?: string;
@@ -8,11 +9,10 @@ const { items, label = 'Contents' } = Astro.props;
 ---
 
 <nav class="kern-contents" aria-label={label}>
-  <p class="kern-label">{label}</p>
   <ol>
     {items.map((item, i) => (
       <li>
-        <a href={`#${item.id}`} aria-current={i === 0 ? 'true' : undefined}>{item.label}</a>
+        <a href={`#${item.id}`} aria-current={i === 0 ? 'true' : undefined}><span>{item.label}</span></a>
       </li>
     ))}
   </ol>
@@ -24,14 +24,6 @@ const { items, label = 'Contents' } = Astro.props;
     .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
     .filter((el): el is HTMLElement => el !== null);
   if (sections.length) {
-    const nav = document.querySelector<HTMLElement>('.kern-contents')!;
-    const list = nav.querySelector('ol')!;
-    nav.toggleAttribute('data-kern-glide', true);
-    // Where the mark sits on the track: beside the current link.
-    const place = (a: HTMLElement) => {
-      list.style.setProperty('--kern-mark-top', `${a.offsetTop}px`);
-      list.style.setProperty('--kern-mark-height', `${a.offsetHeight}px`);
-    };
     const mark = () => {
       // The current section is the last one whose top has passed the upper third of the window.
       // Over the last window of scrolling that line slides to the bottom edge, so a short final
@@ -42,10 +34,8 @@ const { items, label = 'Contents' } = Astro.props;
       let current = sections[0];
       for (const s of sections) if (s.getBoundingClientRect().top <= line) current = s;
       for (const a of links) {
-        if (a.hash === `#${current.id}`) {
-          a.setAttribute('aria-current', 'true');
-          place(a);
-        } else a.removeAttribute('aria-current');
+        if (a.hash === `#${current.id}`) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
       }
     };
     document.addEventListener('scroll', mark, { passive: true });

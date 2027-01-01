@@ -263,7 +263,7 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
         scrollTo(0, 0);
         return [...hits];
       });
-      if (under.length) add({ rule: 'layout/rail', severity: 'error', message: 'Content passes under the contents rail while scrolling.', where: under.slice(0, 3).join('; '), fix: 'Nothing in the page should reach left of the text column. Remove the style or element that puts it there; if a kit block does this, report it.' }, v.id);
+      if (under.length) add({ rule: 'layout/rail', severity: 'error', message: 'Content passes under the contents rail while scrolling.', where: under.slice(0, 3).join('; '), fix: 'Nothing in the page should reach the window\'s left edge, where the contents lines are. Remove the style or element that puts it there; if a kit block does this, report it.' }, v.id);
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(100);
       if (!v.reduced) await settle(page);

@@ -69,8 +69,10 @@ and `tokens/dist/<theme>.json` (resolved values). The build fails if any text co
   display 5. Line heights snap to a 4 px unit. With base 20 and ratio 1.25: 13/20, 16/24, 20/32, 25/36, 31.5/40,
   49/56, 61/64.
 - **Space:** 4, 8, 12, 16, 24, 32, 48, 64, 96, 128.
-- **Grid (≥ 1200 px):** rail 176 · gutter 48 · text 680 · gutter 48 · margin 232. `wide` 960 (text + margin),
-  `full` 1200. Under 1200 the rail and margin fold away; under 720 everything is one column with 20 px padding.
+- **Grid (≥ 1312 px):** margin 232 · gutter 48 · text 680 · gutter 48 · margin 232, the text in the centre. Notes
+  hang in the right margin. `wide` is 960 (text + one margin) and is centred on the text, so it reaches 140 to
+  each side. Under 1312 the margins fold away; under 720 everything is one column with 20 px padding. The
+  contents rail is outside the grid: lines at the window's left edge, on desktop only.
 - **Colour:** each theme gives a neutral hue, an accent hue and a canvas per mode. Every other colour is solved
   in OKLCH for a contrast ratio against the least favourable surface: text 13 / 7 / 4.7, rules 1.35, strong lines
   3.1, accent ink 5.5. Also generated: raised, sunken and soft surfaces, four status colours with soft tints, six
@@ -150,7 +152,7 @@ pages/                  example projects, checked by the tests
 
 Rules the kit follows:
 
-- One breakpoint, 82rem: below it the rail and margin fold into the text column. Type shrinks under 720 px
+- One breakpoint, 82rem: below it the margins fold into the text column. Type shrinks under 720 px
   (the tokens' compact scale).
 - A block is an `.astro` file with typed props and no client JavaScript, unless it has to react to the reader.
 - Tables are plain Markdown tables; right-aligned columns are set in the mono.
@@ -285,7 +287,8 @@ only be added for an AI client that has no shell.
 - **Languages:** `content.mdx` + `content.<code>.mdx`, one route (`route.astro`), helpers in
   `languages.ts`; a folder per language with relative links both ways. Kern supplies the mechanism; which
   languages, and the translation, belong to the page. `kern check` runs every language.
-- **Layout:** the rail's track is as wide as the margin's, so the text column is centred on the page.
+- **Layout:** the text column is centred on the page and wide elements are centred on it. The contents rail is a
+  line for each section at the window's left edge (desktop only), naming a section while the pointer is on its line.
 - Not done: fonts for non-Latin scripts; `kern serve` and `kern check` share `dist`.
 
 ## 7a. Kern as an installed tool (Dec 31)

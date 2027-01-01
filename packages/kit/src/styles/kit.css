@@ -223,11 +223,13 @@ body::after {
 }
 
 /* ---- Page grid ---------------------------------------------------------------------- */
-/* Narrow: one text column. Wide: rail | text | margin. The rail's track is as wide as the
-   margin's, so the text column sits in the centre of the page. */
+/* Narrow: one text column. Wide: a margin on each side of the text, so the text column sits in
+   the centre of the page. Notes hang in the right margin; a wide element (a figure, a table) is
+   the text column plus one margin, and reaches half of that to each side, so it is centred too. */
 
 .kern-page {
   --kern-wide: 100%;
+  --kern-wide-shift: 0rem;
   display: grid;
   grid-template-columns:
     minmax(var(--grid-page-padding), 1fr)
@@ -240,6 +242,7 @@ body::after {
 @media (min-width: 82rem) {
   .kern-page {
     --kern-wide: calc(100% + var(--grid-gutter) + var(--grid-margin));
+    --kern-wide-shift: calc((var(--grid-gutter) + var(--grid-margin)) / -2);
     grid-template-columns:
       minmax(0, 1fr)
       [rail-start] var(--grid-margin)
@@ -253,7 +256,13 @@ body::after {
 
 .kern-header,
 .kern-footer {
-  grid-column: text-start / margin-end;
+  grid-column: text-start / text-end;
+}
+
+/* Anything a page wants at the wide width, centred on the text column. */
+.kern-article .kern-wide {
+  width: var(--kern-wide);
+  margin-left: var(--kern-wide-shift);
 }
 
 .kern-article {
@@ -420,83 +429,107 @@ body::after {
 }
 
 /* ---- Contents rail ------------------------------------------------------------------ */
+/* A line for each section at the window's left edge, the current one longer and in the accent.
+   While the pointer or the keyboard is on a line, that line alone turns into its section's name.
+   Desktop only: it
+   needs a pointer that can hover and a window with room beside the text. */
 
 .kern-contents {
   display: none;
 }
 
-@media (min-width: 82rem) {
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
   .kern-contents {
     display: block;
-    grid-column: rail-start / text-start;
-    align-self: start;
-    position: sticky;
-    top: calc(var(--kern-bar-height) + var(--space-6));
-    max-width: var(--grid-rail);
-    padding-top: var(--space-2);
+    position: fixed;
+    left: 0;
+    top: 50%;
+    z-index: 5;
+    transform: translateY(-50%);
   }
 
-  /* A faint track runs the length of the list; the current section's mark sits on it. */
   .kern-contents ol {
-    margin: var(--space-4) 0 0;
+    margin: 0;
     padding: 0;
-    border-left: var(--stroke-hairline) solid var(--color-line-rule);
     list-style: none;
   }
 
-  .kern-contents li + li {
-    margin-top: var(--space-3);
-  }
-
   .kern-contents a {
-    display: block;
-    margin-left: calc(-1 * var(--stroke-hairline));
-    padding-left: var(--space-3);
-    border-left: var(--stroke-rule) solid transparent;
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: var(--space-5);
+    padding-inline: var(--grid-page-padding) var(--space-4);
     font-family: var(--font-ui);
     font-size: var(--text-label);
     line-height: var(--leading-label);
-    color: var(--color-text-muted);
+    color: var(--color-text-primary);
     text-decoration: none;
   }
 
-  .kern-contents a:hover,
-  .kern-contents a[aria-current='true'] {
-    color: var(--color-text-primary);
-  }
-
-  .kern-contents a[aria-current='true'] {
-    border-left-color: var(--color-accent-ink);
-  }
-
-  /* With its script running, one mark glides along the track from section to section. */
-  .kern-contents[data-kern-glide] ol {
-    position: relative;
-  }
-
-  .kern-contents[data-kern-glide] a[aria-current='true'] {
-    border-left-color: transparent;
-  }
-
-  .kern-contents[data-kern-glide] ol::before {
+  .kern-contents a::before {
     content: '';
-    position: absolute;
-    left: calc(-1 * var(--stroke-hairline));
-    top: var(--kern-mark-top);
-    width: var(--stroke-rule);
-    height: var(--kern-mark-height);
-    background: var(--color-accent-ink);
+    width: var(--space-4);
+    height: var(--stroke-rule);
+    border-radius: var(--radius-s);
+    background: var(--color-line-strong);
+    transform-origin: left;
     transition:
-      top var(--duration-quick) var(--ease-out),
-      height var(--duration-quick) var(--ease-out);
+      transform var(--duration-quick) var(--ease-out),
+      opacity var(--duration-quick) var(--ease-out);
+  }
+
+  /* The line draws back into the edge as its name comes out of it. */
+  .kern-contents a:hover::before,
+  .kern-contents a:focus-visible::before {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+
+  .kern-contents a[aria-current='true']::before {
+    width: var(--space-6);
+    background: var(--color-accent-ink);
+  }
+
+  /* The name, where its line was, on a soft patch of the page so it reads over whatever is there. */
+  .kern-contents a span {
+    position: absolute;
+    left: calc(var(--grid-page-padding) - var(--space-2));
+    padding: var(--space-1) var(--space-2);
+    font-family: var(--font-text);
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    font-weight: var(--heading-weight);
+    border-radius: var(--radius-s);
+    background: color-mix(in oklab, var(--color-surface-canvas) 85%, transparent);
+    backdrop-filter: blur(var(--space-2));
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(calc(-1 * var(--space-2)));
+    transition:
+      opacity var(--duration-quick) var(--ease-out),
+      transform var(--duration-quick) var(--ease-out);
+  }
+
+  .kern-contents a:hover span,
+  .kern-contents a:focus-visible span {
+    opacity: 1;
+    transform: none;
+  }
+
+  .kern-contents a[aria-current='true'] span {
+    color: var(--color-accent-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .kern-contents[data-kern-glide] ol::before {
+    .kern-contents a::before,
+    .kern-contents a span {
       transition: none;
     }
   }
 }
+
 
 /* ---- Section ------------------------------------------------------------------------ */
 
@@ -510,14 +543,8 @@ body::after {
 @media (min-width: 82rem) {
   .kern-section {
     margin-top: var(--space-10);
-    /* Its rule crosses the margin column, so it starts below a margin note still hanging from
-       the section before. */
+    /* It starts below a margin note still hanging from the section before. */
     clear: both;
-  }
-
-  .kern-section > .kern-section-no,
-  .kern-section > h2 {
-    width: var(--kern-wide);
   }
 
   /* A page that opens on a section: the header's own space is the pause. */
@@ -656,6 +683,7 @@ body::after {
 
 .kern-figure.kern-wide {
   width: var(--kern-wide);
+  margin-left: var(--kern-wide-shift);
 }
 
 .kern-figure > .kern-tag {
@@ -1014,6 +1042,7 @@ body::after {
 
 .kern-article table {
   width: var(--kern-wide);
+  margin-left: var(--kern-wide-shift);
   border-collapse: collapse;
   border-top: var(--stroke-hairline) solid var(--color-line-strong);
   font-variant-numeric: tabular-nums;
