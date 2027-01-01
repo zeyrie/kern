@@ -6,6 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { cleanup, example, folder, kernIn, kernWith, project, root } from './helpers.mjs';
+import { writeFigures } from './fixtures/figures.mjs';
+import { launch } from '../src/chromium.mjs';
+import { serveDir } from '../src/serve.mjs';
+import { SEEK_INIT, capturing, figurePng, settleFigure, waitForClock } from '../src/moments.mjs';
 
 const content = (dir) => path.join(dir, 'src/content.mdx');
 const rulesOf = (r) => [...new Set(r.issues.map((i) => i.rule))].sort();
@@ -19,6 +23,12 @@ test('the example page passes the full check, kit included', () => {
   assert.deepEqual(j.ran, ['tokens', 'lint', 'build', 'browser', 'budget']);
   // 4 steps at 2 widths, and whole-page shots for 4 variants.
   assert.equal(j.shots.filter((s) => s.includes('/scene-1-step-')).length, 8);
+  // And a picture at each moment of the Scene's clock, beside the step pictures: a packet half-way along step 2's link.
+  assert.ok(j.shots.some((s) => /scene-1-at-step-2-send-desktop\.jpg$/.test(s)), j.shots.join(' '));
+  assert.ok(j.shots.some((s) => /scene-1-at-step-2-send-mobile\.jpg$/.test(s)));
+  assert.equal(j.moments.figures.length, 1);
+  assert.equal(j.moments.figures[0].kind, 'Scene');
+  assert.ok(j.moments.visited > 8, JSON.stringify(j.moments));
   for (const v of ['desktop-light', 'desktop-dark', 'mobile-light', 'mobile-dark']) assert.ok(j.shots.some((s) => s.includes(`/${v}-01.jpg`)), v);
   for (const s of j.shots) assert.ok(fs.statSync(path.join(example, s)).size > 2000, s);
   assert.equal(j.looked, true);
@@ -496,4 +506,308 @@ test('across the pages folder: check --all --baseline, then diff --all', () => {
   assert.ok(fs.existsSync(dj.file));
   assert.equal(dj.pages.length, 2);
   fs.rmSync(path.dirname(dj.file), { recursive: true, force: true });
+});
+
+// ---- Moments: played figures seen at each of their marks (PLAN-seek.md §3) ----
+
+/** Open a built page in the browser as kern check does (with its seek script unless `init` is false), and run `fn`. */
+async function inBrowser(dist, fn, { init = true, query = '' } = {}) {
+  const server = await serveDir(dist);
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    if (init) await page.addInitScript(SEEK_INIT);
+    await page.goto(`http://127.0.0.1:${server.address().port}/${query}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    return await fn(page);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+const seek = async (figure, ms) => {
+  await figure.evaluate((el, at) => el.kernClock.seek(at), ms);
+  await settleFigure(figure);
+};
+const built = (dir) => {
+  if (!fs.existsSync(path.join(dir, 'dist/index.html'))) assert.equal(kernIn(dir, 'build').code, 0);
+  return path.join(dir, 'dist');
+};
+
+// One of each played kit figure, made once and shared by the tests below.
+let figuresDir;
+const figures = () => {
+  if (!figuresDir) {
+    figuresDir = project('figures', '--format', 'essay');
+    writeFigures(figuresDir);
+  }
+  return figuresDir;
+};
+const KINDS = ['Trace', 'Scene', 'Sequence', 'Gates', 'Cycle'];
+const STEPS = { Trace: 3, Scene: 3, Sequence: 2, Gates: 2, Cycle: 3 };
+
+test('every kit figure has a clock: the check visits its marks, the steps\' ends and moments inside them', () => {
+  const r = kernIn(figures(), 'check', '--draft', '--json');
+  const j = r.json();
+  assert.deepEqual(j.issues.filter((i) => i.rule.startsWith('clock/')), []);
+  assert.deepEqual(j.issues, [], JSON.stringify(j.issues.map((i) => i.message)));
+  assert.equal(r.code, 0);
+  assert.deepEqual(j.moments.figures.map((f) => f.kind), KINDS);
+  for (const f of j.moments.figures) {
+    const names = f.marks.map((m) => m.name);
+    for (let n = 1; n <= STEPS[f.kind]; n++) assert.ok(names.includes(`step-${n}`), `${f.kind} lacks step-${n}: ${names.join(' ')}`);
+    assert.ok(names.some((n) => /^step-\d+-[a-z0-9-]+$/.test(n)), `${f.kind} has no mark inside a step: ${names.join(' ')}`);
+    assert.deepEqual(f.marks.map((m) => m.at), [...f.marks.map((m) => m.at)].sort((a, b) => a - b), 'in time order');
+    assert.ok(f.ms > 0);
+  }
+  assert.ok(j.shots.some((s) => /scene-2-at-step-1-send-desktop\.jpg$/.test(s)));
+});
+
+test('kit figures are time-pure, and a played step ends on its still except where PLAN-seek §2.2 says', async () => {
+  const dist = built(figures());
+  // Every mark of every figure, reached forwards on one load and backwards on another, draws the same picture, byte
+  // for byte (launch() turns partial raster off, see chromium.mjs).
+  const sweep = (backwards) =>
+    inBrowser(dist, async (page) => {
+      const out = [];
+      await capturing(page, true);
+      for (let i = 0; i < 5; i++) {
+        const figure = page.locator('[data-kern-clock]').nth(i);
+        await figure.scrollIntoViewIfNeeded();
+        const clock = await waitForClock(figure);
+        assert.ok(clock, `figure ${i + 1} woke up`);
+        const pictures = new Map();
+        for (const mark of backwards ? [...clock.marks].reverse() : clock.marks) {
+          await seek(figure, mark.at);
+          pictures.set(mark.name, await figurePng(figure));
+        }
+        out.push(pictures);
+      }
+      return out;
+    });
+  const forwards = await sweep(false);
+  const backwards = await sweep(true);
+  for (let i = 0; i < 5; i++) {
+    for (const [name, png] of forwards[i]) assert.ok(png.equals(backwards[i].get(name)), `${KINDS[i]} draws ${name} differently backwards`);
+  }
+
+  // Pressing step N shows the still; seeking step-N shows the played end of step N. They are the same picture,
+  // except the known exceptions (PLAN-seek.md §2.2, the lead's decision to keep them in 0.2.0): Scene's packet fades
+  // out as it lands while its still shows it on the link (every step); Sequence's iris is closed at the end of a
+  // variant another follows (all but the last); at the end, Cycle marks the last log line done while its still
+  // shows it active. The test asserts they still differ, so this list stays true.
+  const same = { Trace: () => true, Gates: () => true, Cycle: (n, count) => n < count, Sequence: (n, count) => n === count, Scene: () => false };
+  await inBrowser(dist, async (page) => {
+    await capturing(page, true);
+    for (let i = 0; i < 5; i++) {
+      const figure = page.locator('[data-kern-clock]').nth(i);
+      await figure.scrollIntoViewIfNeeded();
+      const clock = await waitForClock(figure);
+      const count = STEPS[KINDS[i]];
+      for (let n = 1; n <= count; n++) {
+        const button = figure.locator('[data-kern-step]').nth(n - 1);
+        await button.click({ timeout: 4000 }).catch(() => button.evaluate((el) => el.click()));
+        await settleFigure(figure);
+        const still = await figurePng(figure);
+        await seek(figure, clock.marks.find((m) => m.name === `step-${n}`).at);
+        const end = await figurePng(figure);
+        assert.equal(still.equals(end), same[KINDS[i]](n, count), `${KINDS[i]} step ${n}: the still and the played end are ${same[KINDS[i]](n, count) ? 'expected to match' : 'a known exception and expected to differ'}`);
+      }
+    }
+  });
+});
+
+test('kern shot --seek: a figure at a mark, a time or a share; every mark; in order with other steps', () => {
+  const dir = figures();
+  built(dir);
+  const shot = (...args) => kernIn(dir, 'shot', '--no-build', ...args, '--json');
+  for (const value of ['step-2', '50%', '1200']) {
+    const r = shot('--at', '.kern-scene', '--seek', value);
+    assert.equal(r.code, 0, r.err || r.out);
+    const j = r.json();
+    assert.deepEqual(j.errors, []);
+    assert.ok(fs.statSync(path.join(dir, j.file)).size > 5000, value);
+  }
+  const nope = kernIn(dir, 'shot', '--no-build', '--at', '.kern-scene', '--seek', 'nope');
+  assert.equal(nope.code, 1);
+  assert.match(nope.err, /There is no moment "nope" in this figure/);
+  assert.match(nope.err, /step-1 \(/);
+  // Several clocks and no --at: say which.
+  const which = kernIn(dir, 'shot', '--no-build', '--seek', 'step-1');
+  assert.equal(which.code, 1);
+  assert.match(which.err, /\[data-kern-clock\] >> nth=1 \(Scene\)/);
+
+  const all = shot('--at', '.kern-scene', '--seek', 'all');
+  assert.equal(all.code, 0, all.err || all.out);
+  const aj = all.json();
+  const marks = kernIn(dir, 'check', '--draft', '--no-shots', '--json').json().moments.figures.find((f) => f.kind === 'Scene').marks;
+  assert.deepEqual(aj.files.map((f) => path.basename(f)), marks.map((m, i) => `${String(i + 1).padStart(2, '0')}-${m.name}.png`));
+  for (const f of aj.files) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  assert.equal(aj.file, aj.files[0]);
+  assert.equal(shot('--at', '.kern-scene', '--seek', 'all', '--out', path.join(dir, 'x.png')).code, 1, '--seek all writes one file per moment');
+
+  const hovered = shot('--at', '.kern-scene', '--seek', 'step-2', '--hover', '[data-kern-step] >> nth=0');
+  assert.equal(hovered.code, 0, hovered.err || hovered.out);
+});
+
+test('nothing for readers: without the check\'s script, no figure puts out a clock, even with ?seek in the address', async () => {
+  const dist = built(example);
+  for (const query of ['', '?seek']) {
+    await inBrowser(
+      dist,
+      async (page) => {
+        const scene = page.locator('.kern-scene');
+        await scene.scrollIntoViewIfNeeded();
+        // Hydrated, waiting under its play button.
+        await page.waitForSelector('.kern-scene[data-idle]', { timeout: 10000 });
+        assert.equal(await page.evaluate(() => [...document.querySelectorAll('*')].some((el) => 'kernClock' in el)), false, query);
+        await page.waitForTimeout(1000);
+        assert.equal(await page.locator('.kern-scene[data-idle]').count(), 1, `still waiting after a second ${query}`);
+      },
+      { init: false, query },
+    );
+  }
+});
+
+// A page's own played figure with faults only mid-play: between 1000 and 2000 ms a long word spills past its right
+// edge, its tag wraps, and its row of tabs is 1200 px wide. At rest all three are fine.
+const GROW_TSX = `// A row that grows mid-play: a test figure for kern check's moment sweep.
+import { usePlayClock } from '@kern/kit/replay.tsx';
+import './grow.css';
+
+export default function Grow() {
+  const play = usePlayClock({ total: 3000, name: 'grow', marks: { wide: 1500 } });
+  const mid = play.t >= 1000 && play.t <= 2000;
+  return (
+    <div className="grow" {...play.rootProps}>
+      <button type="button" className="grow-play" onClick={play.toggle} data-kern-play>Play</button>
+      <div className="grow-stage" {...play.stageProps}>
+        <p className="grow-label">{mid ? 'Unbreakable'.repeat(12) : 'Short'}</p>
+        <span className="kern-tag grow-tag">{mid ? 'a tag much too long for its row' : 'ok'}</span>
+        <div className="grow-tabs" style={mid ? { width: '1200px' } : undefined}>
+          {['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((tab) => <span key={tab}>{tab}</span>)}
+        </div>
+      </div>
+      {play.rw.warp}
+    </div>
+  );
+}
+`;
+const GROW_CSS = `.grow { border: var(--stroke-hairline) solid var(--color-line-rule); padding: var(--space-3); }
+.grow-label { color: var(--color-text-primary); margin: 0; }
+.grow-tag { display: inline-block; max-width: calc(var(--space-7) * 2); }
+.grow-tabs { display: flex; gap: var(--space-2); }
+`;
+let growDir;
+const grow = () => {
+  if (!growDir) {
+    growDir = project('grow', '--format', 'explainer');
+    fs.writeFileSync(path.join(growDir, 'src/Grow.tsx'), GROW_TSX);
+    fs.writeFileSync(path.join(growDir, 'src/grow.css'), GROW_CSS);
+    fs.appendFileSync(content(growDir), "\nimport Grow from './Grow.tsx';\n\n<Grow client:visible />\n");
+  }
+  return growDir;
+};
+
+test('a fault only mid-play is found at its mark, with the command that shows it', () => {
+  const dir = grow();
+  const faults = (j) => j.issues.filter((i) => /^figure\//.test(i.rule) || i.rule === 'layout/overflow');
+  const rest = kernIn(dir, 'check', '--draft', '--no-moments', '--json').json();
+  assert.deepEqual(faults(rest), [], 'at rest the figure is fine');
+  assert.equal(rest.moments, null);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.kern/check.json'), 'utf8')).full, false);
+  assert.match(kernIn(dir, 'check', '--draft', '--no-moments', '--no-shots').out, /Moments inside played figures were not checked \(--no-moments\): not a full check\./);
+
+  const swept = kernIn(dir, 'check', '--draft', '--json');
+  assert.equal(swept.code, 1);
+  const j = swept.json();
+  for (const rule of ['figure/spill', 'figure/wrap', 'layout/overflow']) {
+    const found = j.issues.filter((i) => i.rule === rule && /at wide \(1500 ms\)/.test(i.message));
+    assert.ok(found.length, `expected ${rule} at wide; got ${JSON.stringify(faults(j).map((i) => [i.rule, i.message]))}`);
+    for (const i of found) assert.match(i.fix, /kern shot --at '\[data-kern-clock\] >> nth=1' --seek wide/);
+  }
+  assert.ok(j.issues.some((i) => i.rule === 'layout/overflow' && i.seen.includes('mobile-light')));
+  assert.ok(j.issues.some((i) => i.rule === 'figure/spill' && /reaches \d+px past the figure's right edge/.test(i.message)));
+  assert.ok(!j.issues.some((i) => i.rule.startsWith('clock/')), 'a pure figure with marks and a play button');
+  const figure = j.moments.figures.find((f) => f.name === 'grow');
+  assert.deepEqual(figure.marks, [{ name: 'wide', at: 1500 }]);
+  assert.ok(j.shots.some((s) => s.endsWith(`scene-${figure.index}-at-wide-desktop.jpg`)));
+  assert.match(kernIn(dir, 'check', '--draft', '--no-shots').out, /Moments: \d+ visited in 2 played figure\(s\)/);
+
+  const thorough = kernIn(dir, 'check', '--draft', '--thorough', '--no-shots', '--json').json();
+  assert.ok(thorough.issues.some((i) => i.rule === 'layout/overflow' && /at wide/.test(i.message) && i.seen.includes('narrow-light')), JSON.stringify(thorough.issues.filter((i) => i.rule === 'layout/overflow').map((i) => i.seen)));
+});
+
+test('what a page\'s own figures are told: not time-pure, no clock, no marks, never hydrated', () => {
+  const dir = project('clocks', '--format', 'essay');
+  const src = path.join(dir, 'src');
+  fs.writeFileSync(
+    path.join(src, 'Impure.tsx'),
+    `// Draws a counter that its own timer moves: its picture depends on more than its clock.
+import { useEffect, useState } from 'react';
+import { usePlayClock } from '@kern/kit/replay.tsx';
+
+export default function Impure() {
+  const play = usePlayClock({ total: 2000, name: 'impure', marks: { early: 400, half: 1000, late: 1600 } });
+  const [ticks, setTicks] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTicks((n) => n + 1), 40);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div {...play.rootProps}>
+      <button type="button" onClick={play.toggle} data-kern-play>Play</button>
+      <p>Frame {ticks} at {Math.round(play.t)} ms</p>
+    </div>
+  );
+}
+`,
+  );
+  fs.writeFileSync(
+    path.join(src, 'Bare.tsx'),
+    `// A clock with no marks and no stops.
+import { usePlayClock } from '@kern/kit/replay.tsx';
+
+export default function Bare({ name }: { name: string }) {
+  const play = usePlayClock({ total: 1000, name });
+  return (
+    <div {...play.rootProps}>
+      <button type="button" onClick={play.toggle} data-kern-play>Play</button>
+      <p>At {Math.round(play.t)} ms</p>
+    </div>
+  );
+}
+`,
+  );
+  fs.appendFileSync(
+    content(dir),
+    "\nimport Impure from './Impure.tsx';\nimport Bare from './Bare.tsx';\n\n<Impure client:visible />\n\n<div className=\"own\"><button type=\"button\" data-kern-play>Play</button></div>\n\n<Bare client:visible name=\"bare\" />\n\n<Bare name=\"dry\" />\n",
+  );
+  const j = kernIn(dir, 'check', '--draft', '--no-shots', '--json').json();
+  const of = (rule) => j.issues.filter((i) => i.rule === rule);
+  assert.ok(of('clock/pure').length, JSON.stringify(j.issues.map((i) => [i.rule, i.message])));
+  assert.match(of('clock/pure')[0].message, /Figure \(playable figure 1 on the page\) draws (early|half|late) differently/);
+  assert.equal(of('clock/pure')[0].severity, 'warning');
+  assert.ok(of('clock/missing').some((i) => /^A figure plays, but has no clock/.test(i.message) && i.severity === 'warning'));
+  assert.ok(of('clock/marks').some((i) => /playable figure 2 on the page\) has a clock but no marks/.test(i.message) && i.severity === 'warning'));
+  const dry = of('clock/hydrate');
+  assert.equal(dry.length, 1);
+  assert.equal(dry[0].severity, 'error');
+  assert.match(dry[0].message, /playable figure 3 on the page\) has a play clock but never woke up/);
+  assert.match(dry[0].fix, /client:visible/);
+});
+
+test('a baseline round trip on a page with its own played figure: only that figure\'s moments change', () => {
+  const dir = grow();
+  assert.ok(kernIn(dir, 'check', '--draft', '--baseline', 'a', '--json').json().baseline.pictures > 10);
+  const css = path.join(dir, 'src/grow.css');
+  fs.writeFileSync(css, fs.readFileSync(css, 'utf8').replace('.grow-label { color: var(--color-text-primary);', '.grow-label { color: var(--color-accent-ink);'));
+  kernIn(dir, 'check', '--draft', '--json');
+  const d = kernIn(dir, 'diff', 'a', '--json');
+  assert.equal(d.code, 1, d.err || d.out);
+  const changed = d.json().results.filter((r) => r.status !== 'same').map((r) => r.file);
+  const k = kernIn(dir, 'check', '--draft', '--no-shots', '--json').json().moments.figures.find((f) => f.name === 'grow').index;
+  assert.ok(changed.some((f) => f.startsWith(`scene-${k}-at-`)), changed.join(' '));
+  assert.deepEqual(changed.filter((f) => f.startsWith('scene-') && !f.startsWith(`scene-${k}-`)), [], 'no other figure changed');
 });

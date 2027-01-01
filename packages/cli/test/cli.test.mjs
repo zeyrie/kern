@@ -392,6 +392,18 @@ test('shot: outside a project it is an error with a fix', () => {
   assert.match(r.err, /kern init/);
 });
 
+test('shot --seek: a moment that is not a mark, a time or a share is a usage error, before anything is built', () => {
+  const dir = project('seek-usage', '--format', 'essay');
+  for (const bad of ['', '%', 'A B', 'x'.repeat(41)]) {
+    const started = Date.now();
+    const r = kernIn(dir, 'shot', '--seek', bad);
+    assert.equal(r.code, 2, `${JSON.stringify(bad)}: ${r.err || r.out}`);
+    assert.match(r.err, /--seek needs a mark name, a time \(1200, 1200ms\) or a share \(50%\)/);
+    assert.ok(Date.now() - started < 5000, 'no build ran');
+  }
+  assert.ok(!fs.existsSync(path.join(dir, 'dist')), 'nothing was built');
+});
+
 test('diff: identical pictures pass with every status same', async () => {
   const specs = { 'desktop-light-01.jpg': {}, 'mobile-light-01.jpg': {}, 'scene-1-step-1-desktop.jpg': {} };
   const dir = await diffProject('same', { from: specs, to: specs });
