@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { rel } from './paths.mjs';
 import { launch } from './chromium.mjs';
 import { serveDir } from './serve.mjs';
+import { FIGURES, SEEK_INIT, capturing, contrastAt, figureList, figurePng, probeMarks, purityProbe, rulesAt, sceneFit, seekTo, waitForClock } from './moments.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -16,7 +17,18 @@ const VARIANTS = [
   { id: 'mobile-light', width: 390, height: 844, scheme: 'light', shots: true, scenes: true },
   { id: 'mobile-dark', width: 390, height: 844, scheme: 'dark', shots: true },
   { id: 'desktop-reduced-motion', width: 1440, height: 900, scheme: 'light', reduced: true },
+  // --thorough only: the widths where mid-play faults hide. At rest and the moment rules, nothing else.
+  { id: 'narrow-light', width: 1024, height: 1000, scheme: 'light', sweepOnly: true },
+  { id: 'wide-light', width: 1800, height: 1100, scheme: 'light', sweepOnly: true },
 ];
+const SCENE_FIX = 'Shorten it. Sequence: on a phone four actors leave each about 8 characters and a message label about 10, so use short names ("R", ".com") and say the rest in the source lines. Scene: panel lines to about 22 characters, statuses to one or two words, packets to about 6 characters. Trace: see the line lengths in ./kern catalog Trace.';
+const OVERFLOW_FIX = 'Make the named element narrower: a table needs fewer columns or shorter cells, an image a width, a long unbroken word or address a shorter form. Do not fix it with styles.';
+const MOMENT_FIX = {
+  'scene/fit': SCENE_FIX,
+  'figure/spill': 'Shorten the text or give it room in the figure at that moment; a label that is longest mid-play needs room for its longest state.',
+  'figure/wrap': 'Keep figure labels to one line: shorten them, or give the row room for its longest state.',
+  'layout/overflow': OVERFLOW_FIX,
+};
 // The page is served from a sub-folder, so a build that only works at a site root fails here.
 const PREFIX = '/hosted/in/a/folder/';
 const serve = (dir) => serveDir(dir, { prefix: PREFIX });
@@ -30,35 +42,12 @@ const settle = (page) =>
     ]).then(() => new Promise((r) => requestAnimationFrame(() => r()))),
   );
 
-// Runs in the page, on one Scene: text that does not fit where it is drawn.
-function sceneFit(scene) {
-  const problems = [];
-  const text = (el) => `"${el.textContent.trim().slice(0, 30)}"`;
-  const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-  for (const panel of scene.querySelectorAll('.kern-scene-panel')) {
-    const box = panel.getBoundingClientRect();
-    for (const el of panel.querySelectorAll('.kern-scene-panel-body > *, .kern-scene-panel-head > *')) {
-      const r = el.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      if (r.right > box.right + 1 || range.getBoundingClientRect().right > box.right - 1) problems.push(`${text(el)} is wider than its panel.`);
-    }
-    const [title, status] = panel.querySelectorAll('.kern-scene-panel-head > *');
-    if (title && status && hit(title.getBoundingClientRect(), status.getBoundingClientRect())) problems.push(`the status ${text(status)} runs into the panel title.`);
-  }
-  for (const link of scene.querySelectorAll('.kern-scene-link')) {
-    const packet = link.querySelector('.kern-scene-packet');
-    const label = link.querySelector('.kern-scene-link-label');
-    if (!packet) continue;
-    const p = packet.getBoundingClientRect();
-    if (label && hit(p, label.getBoundingClientRect())) problems.push(`the packet ${text(packet)} covers the link label ${text(label)}.`);
-    for (const panel of scene.querySelectorAll('.kern-scene-panel')) if (hit(p, panel.getBoundingClientRect())) problems.push(`the packet ${text(packet)} covers a panel.`);
-  }
-  // Any block can mark text that must fit on one line in its box.
-  for (const el of scene.querySelectorAll('[data-kern-fit]')) {
-    if (el.scrollWidth > el.clientWidth + 1) problems.push(`${text(el)} is wider than its panel.`);
-  }
-  return [...new Set(problems)];
+/** A JPEG of one figure, without the page bar, which would sit over the top of a figure taller than the window. */
+async function jpeg(page, figure, file) {
+  await page.evaluate(() => document.documentElement.setAttribute('data-kern-capture', ''));
+  await figure.screenshot({ path: file, type: 'jpeg', quality: 85 });
+  await page.evaluate(() => document.documentElement.removeAttribute('data-kern-capture'));
+  return rel(file);
 }
 
 // Runs in the page. Returns plain data only.
@@ -198,21 +187,30 @@ function inspect({ mobile, reduced }) {
 }
 
 /**
- * @param {{ dist: string, outDir: string, shots?: boolean, languages?: string[] }} options `languages`: the page's
- *   other languages, each checked like the main one; their screenshots and issues carry the code
- * @returns {Promise<{ issues: object[], shots: string[], loaded: { url: string, bytes: number, first: boolean }[] }>}
+ * @param {{ dist: string, outDir: string, shots?: boolean, languages?: string[], moments?: boolean, thorough?: boolean }} options
+ *   `languages`: the page's other languages, each checked like the main one; their screenshots and issues carry the
+ *   code. `moments`: visit every mark of every figure with a clock (the moment sweep). `thorough`: also sweep in dark
+ *   and at 1024 and 1800 px
+ * @returns {Promise<{ issues: object[], shots: string[], loaded: { url: string, bytes: number, first: boolean }[],
+ *   heights: Record<string, number>, browser: string, moments: { figures: object[], visited: number, ms: number } | null }>}
  *   `loaded`: every file the page asked for, with its size as sent (text gzipped) and whether it was
- *   asked for before the reader scrolls
+ *   asked for before the reader scrolls; `heights`: each variant's page height; `browser`: its version
  */
-export async function browserChecks({ dist, outDir, shots = true, languages = [] }) {
+export async function browserChecks({ dist, outDir, shots = true, languages = [], moments = true, thorough = false }) {
   const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
   const server = await serve(dist);
   const base = `http://127.0.0.1:${server.address().port}${PREFIX}`;
   const browser = await launch();
+  const browserVersion = await browser.version();
   const found = new Map(); // de-duplicated across variants
   const saved = [];
+  const heights = {};
   let loaded = [];
   let first = new Set();
+  // The moment sweep: the figures seen at 1440 in light, every mark visited in any variant, and the time it took.
+  const figures = [];
+  let visited = 0;
+  let sweepMs = 0;
   const add = (issue, variant) => {
     const key = `${issue.rule}|${issue.message}|${issue.where ?? ''}`;
     const had = found.get(key);
@@ -226,12 +224,13 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
 
   try {
     for (const lang of ['', ...languages])
-    for (const variant of VARIANTS) {
+    for (const variant of VARIANTS.filter((x) => !x.sweepOnly || (thorough && moments))) {
       const v = lang ? { ...variant, id: `${lang}-${variant.id}` } : variant;
       const context = await browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: 1, colorScheme: v.scheme, reducedMotion: v.reduced ? 'reduce' : 'no-preference' });
       const page = await context.newPage();
-      // Animated figures start finished, so whole-page screenshots are stills; steps are clicked below.
-      await page.addInitScript(() => void (window.kernStill = true));
+      // Animated figures start finished, so whole-page screenshots are stills; steps are clicked below. Figures with
+      // a clock also put it out (kernSeek), for the moment sweep.
+      await page.addInitScript(SEEK_INIT);
       const requests = [];
       // A failed request is reported once, by the response handler below.
       page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && add({ rule: 'runtime/console', severity: 'error', message: m.text().slice(0, 300), fix: 'Fix the script error; open the page with ./kern dev to see it.' }, v.id));
@@ -263,15 +262,16 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
         scrollTo(0, 0);
         return [...hits];
       });
-      if (under.length) add({ rule: 'layout/rail', severity: 'error', message: 'Content passes under the contents rail while scrolling.', where: under.slice(0, 3).join('; '), fix: 'Nothing in the page should reach the window\'s left edge, where the contents lines are. Remove the style or element that puts it there; if a kit block does this, report it.' }, v.id);
+      if (under.length && !v.sweepOnly) add({ rule: 'layout/rail', severity: 'error', message: 'Content passes under the contents rail while scrolling.', where: under.slice(0, 3).join('; '), fix: 'Nothing in the page should reach the window\'s left edge, where the contents lines are. Remove the style or element that puts it there; if a kit block does this, report it.' }, v.id);
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(100);
       if (!v.reduced) await settle(page);
 
       const result = await page.evaluate(inspect, { mobile: v.width < 720, reduced: !!v.reduced });
+      if (!v.sweepOnly) heights[v.id] = result.height;
       result.issues.forEach((i) => add(i, v.id));
 
-      if (!v.reduced) {
+      if (!v.reduced && !v.sweepOnly) {
         await page.evaluate(axeSource);
         const axe = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } }));
         for (const violation of axe.violations) {
@@ -300,36 +300,93 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
         });
       }
 
-      // Every Scene: each step button must select its step. Shot per step.
-      if (v.scenes) {
-        const scenes = page.locator('[data-kern-steps]');
-        for (let s = 0; s < (await scenes.count()); s++) {
-          const scene = scenes.nth(s);
+      // Every played figure: each step button must select its step (a picture per step), and a figure with a clock
+      // is visited at each of its marks (the rules, contrast and a picture at each).
+      const sweeps = moments && (v.scenes || (thorough && (variant.id === 'desktop-dark' || v.sweepOnly)));
+      if (v.scenes || sweeps) {
+        const main = variant.id === 'desktop-light';
+        const mobile = v.width < 720;
+        const phone = mobile ? ' on the phone' : '';
+        const size = variant.id.split('-')[0];
+        const prefix = lang ? `${lang}-` : '';
+        for (const f of await figureList(page)) {
+          const fig = page.locator(FIGURES).nth(f.index - 1);
           // What the page's author called it: the messages name the figure by its kind.
-          const kind = await scene.evaluate((el) => (el.classList.contains('kern-seq') ? 'Sequence' : el.classList.contains('kern-scene') ? 'Scene' : el.className.includes('trace') ? 'Trace' : 'Figure'));
-          const called = `${kind} (playable figure ${s + 1} on the page)`;
-          const buttons = scene.locator('[data-kern-step]');
-          const count = await buttons.count();
-          if (!(await scene.locator('[data-kern-play]').count())) add({ rule: 'scene/play', severity: 'error', message: `${called} has no play control.`, fix: 'Use the kit <Scene> or <Trace> component rather than a copy of its markup.' }, v.id);
-          for (let b = 0; b < count; b++) {
-            // A figure with one variant keeps its button for the keyboard but out of sight, where a
-            // pointer cannot reach it: press it as the keyboard would.
-            await buttons.nth(b).click({ timeout: 4000 }).catch(() => buttons.nth(b).evaluate((el) => el.click()));
-            await settle(page);
-            if ((await buttons.nth(b).getAttribute('aria-current')) !== 'step') {
-              add({ rule: 'scene/steps', severity: 'error', message: `${called}: pressing step ${b + 1} did not select it.`, fix: 'It must be hydrated: <Scene client:visible …> or <Trace client:visible={{ rootMargin: "800px" }} …>.' }, v.id);
+          const called = `${f.kind} (playable figure ${f.index} on the page)`;
+          await fig.scrollIntoViewIfNeeded().catch(() => {});
+          let clock = null;
+          if (f.clock && moments) {
+            clock = await waitForClock(fig);
+            if (!clock) add({ rule: 'clock/hydrate', severity: 'error', message: `${called} has a play clock but never woke up (hydrated) in the browser.`, fix: 'Hydrate it: <Component client:visible … />.' }, v.id);
+          }
+          if (v.scenes && f.stepped) {
+            const buttons = fig.locator('[data-kern-step]');
+            const count = await buttons.count();
+            if (!(await fig.locator('[data-kern-play]').count())) add({ rule: 'scene/play', severity: 'error', message: `${called} has no play control.`, fix: 'Use the kit <Scene> or <Trace> component rather than a copy of its markup.' }, v.id);
+            for (let b = 0; b < count; b++) {
+              // A figure with one variant keeps its button for the keyboard but out of sight, where a
+              // pointer cannot reach it: press it as the keyboard would.
+              await buttons.nth(b).click({ timeout: 4000 }).catch(() => buttons.nth(b).evaluate((el) => el.click()));
+              await settle(page);
+              if ((await buttons.nth(b).getAttribute('aria-current')) !== 'step') {
+                add({ rule: 'scene/steps', severity: 'error', message: `${called}: pressing step ${b + 1} did not select it.`, fix: 'It must be hydrated: <Scene client:visible …> or <Trace client:visible={{ rootMargin: "800px" }} …>.' }, v.id);
+              }
+              for (const problem of await fig.evaluate(sceneFit)) {
+                add({ rule: 'scene/fit', severity: 'error', message: `${called}, step ${b + 1}${phone}: ${problem}`, fix: SCENE_FIX }, v.id);
+              }
+              if (shots) saved.push(await jpeg(page, fig, path.join(outDir, `${prefix}scene-${f.index}-step-${b + 1}-${size}.jpg`)));
             }
-            for (const problem of await scene.evaluate(sceneFit)) {
-              add({ rule: 'scene/fit', severity: 'error', message: `${called}, step ${b + 1}${v.width < 720 ? ' on the phone' : ''}: ${problem}`, fix: 'Shorten it. Sequence: on a phone four actors leave each about 8 characters and a message label about 10, so use short names ("R", ".com") and say the rest in the source lines. Scene: panel lines to about 22 characters, statuses to one or two words, packets to about 6 characters. Trace: see the line lengths in ./kern catalog Trace.' }, v.id);
+          }
+          if (main && clock) {
+            const names = clock.marks.map((m) => m.name);
+            if (!names.length || (names.every((n) => /^step-\d+$/.test(n)) && !f.hasSteps)) add({ rule: 'clock/marks', severity: 'warning', message: `${called} has a clock but no marks: name the moments worth checking (marks).`, fix: 'Pass marks to usePlayClock: the moments where it draws the most, the widest or something different, such as a thing half-way or the longest label shown (see the skill, "Beyond the kit").' }, v.id);
+            else if (names.length > 60) add({ rule: 'clock/marks', severity: 'warning', message: `${called} has ${names.length} marks; the check visits every one.`, fix: 'Keep the marks that show something different, and leave out the moments in between.' }, v.id);
+          }
+          if (!sweeps || !clock) continue;
+          const began = Date.now();
+          const probing = main ? probeMarks(clock.marks) : [];
+          const pictures = new Map();
+          // Without the page bar for the whole sweep: see figurePng.
+          await capturing(page, true);
+          // A label that wraps at rest, as the page's pictures show it (a title on a phone), is the page's design, not
+          // a fault of a moment: only wraps that rest does not have are reported.
+          await seekTo(fig, clock.total);
+          const atRest = new Set((await rulesAt(fig)).filter((i) => i.rule === 'figure/wrap' && i.key).map((i) => i.key));
+          for (const mark of clock.marks) {
+            if (!(await seekTo(fig, mark.at))) {
+              add({ rule: 'clock/seek', severity: 'error', message: `${called}: moving its clock to ${mark.name} (${mark.at} ms) did not finish within 5 s.`, fix: 'A seek resolves once the moment has rendered: draw the figure from play.t, and do not hold it in a loop of its own (see the skill, "Beyond the kit").' }, v.id);
+              break;
             }
-            if (shots) {
-              const file = path.join(outDir, `${lang ? `${lang}-` : ''}scene-${s + 1}-step-${b + 1}-${variant.id.split('-')[0]}.jpg`);
-              // Without the page bar, which would sit over the top of a figure taller than the window.
-              await page.evaluate(() => document.documentElement.setAttribute('data-kern-capture', ''));
-              await scene.screenshot({ path: file, type: 'jpeg', quality: 85 });
-              await page.evaluate(() => document.documentElement.removeAttribute('data-kern-capture'));
+            visited++;
+            const see = ` See it: kern shot --at '[data-kern-clock] >> nth=${f.clockIndex}' --seek ${mark.name}${mobile ? ' --phone' : ''}`;
+            for (const { rule, problem } of (await rulesAt(fig)).filter((i) => i.rule !== 'figure/wrap' || !atRest.has(i.key))) add({ rule, severity: 'error', message: `${called}, at ${mark.name} (${mark.at} ms)${phone}: ${problem}`, fix: `${MOMENT_FIX[rule]}${see}` }, v.id);
+            if (!v.sweepOnly) for (const issue of await contrastAt(page, fig)) add({ ...issue, message: `${called}, at ${mark.name}: ${issue.message}` }, v.id);
+            if (probing.includes(mark)) pictures.set(mark.name, await figurePng(fig));
+            if (shots && v.scenes) {
+              const file = path.join(outDir, `${prefix}scene-${f.index}-at-${mark.name}-${size}.jpg`);
+              await fig.screenshot({ path: file, type: 'jpeg', quality: 85 });
               saved.push(rel(file));
             }
+          }
+          for (const name of await purityProbe(fig, probing, pictures)) {
+            add({ rule: 'clock/pure', severity: 'warning', message: `${called} draws ${name} differently when it is reached from a later moment: its picture depends on something other than its clock (a timer, a counter, a CSS animation carrying meaning).`, fix: 'Draw it from play.t only (see the skill, "Beyond the kit").' }, v.id);
+          }
+          await seekTo(fig, clock.total);
+          await capturing(page, false);
+          const ms = Date.now() - began;
+          sweepMs += ms;
+          if (main && !lang) figures.push({ index: f.index, kind: f.kind, name: clock.name, total: clock.total, marks: clock.marks, ms });
+        }
+        // A page's own played figure without a clock: seen only at rest.
+        if (main) {
+          for (const called of await page.evaluate((selector) => {
+            const all = [...document.querySelectorAll(selector)];
+            return [...document.querySelectorAll('[data-kern-play]')].filter((el) => !el.closest('[data-kern-clock]')).map((el) => {
+              const fig = el.closest(selector);
+              return fig ? `${window.__kernKindOf(fig)} (playable figure ${all.indexOf(fig) + 1} on the page)` : 'A figure';
+            });
+          }, FIGURES)) {
+            add({ rule: 'clock/missing', severity: 'warning', message: `${called} plays, but has no clock, so kern check sees it only at rest.`, fix: 'Build it on usePlayClock from @kern/kit/replay.tsx (see the skill, "Beyond the kit").' }, v.id);
           }
         }
       }
@@ -348,5 +405,5 @@ export async function browserChecks({ dist, outDir, shots = true, languages = []
     // As a host sends it: text is compressed, fonts and images already are.
     return /\.(html|css|js|mjs|json|svg|txt|xml)$/.test(file) ? zlib.gzipSync(fs.readFileSync(file)).length : fs.statSync(file).size;
   };
-  return { issues: [...found.values()], shots: saved, loaded: loaded.map((url) => ({ url: url.replace(base, '/'), bytes: bytes(url), first: first.has(url) })) };
+  return { issues: [...found.values()], shots: saved, moments: moments ? { figures, visited, ms: sweepMs } : null, loaded: loaded.map((url) => ({ url: url.replace(base, '/'), bytes: bytes(url), first: first.has(url) })), heights, browser: browserVersion };
 }

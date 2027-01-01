@@ -17,11 +17,11 @@
 //     bar of its turns and calls, a counter and a clock, so two ways of working can be raced
 // Replay rewinds: the trace un-plays itself quickly under a band of distortion that sweeps up
 // the figure. Space pauses and R replays while the pointer is over the figure.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, LoaderCircle, Pause, Play, RotateCcw } from 'lucide-react';
-import { play, unlock, type Cue } from '../sound.ts';
+import { play as sound, type Cue } from '../sound.ts';
 import { tokens } from '../code.ts';
-import { useKeys, useRewind } from '../replay.tsx';
+import { useKeys, usePlayClock } from '../replay.tsx';
 import './trace.css';
 
 export interface TraceLine {
@@ -285,59 +285,44 @@ export default function Trace({ title, main, side, versus, prompt, count, speed 
   const total = Math.max(...columns.map((c) => c.total));
   const cues = useMemo(() => columns.flatMap((c) => c.cues), [columns]);
   const typing = useMemo(() => columns.flatMap((c) => c.typing), [columns]);
+  // The step buttons' moments: each main step rests just before the next starts; the last is the finished trace.
+  const stepEnds = useMemo(() => plans.map((p) => p.span.end), [plans]);
+  // The moments worth checking, in the longer transcript: the dots, the longest line half typed, a connector half-way.
+  const marks = useMemo(() => {
+    const out: Record<string, number> = {};
+    const longer = columns.reduce((a, b) => (b.total > a.total ? b : a));
+    longer.plans.forEach((p, i) => {
+      const n = `step-${i + 1}`;
+      if (p.think) out[`${n}-think`] = (p.think.start + p.think.end) / 2;
+      const line = p.lines.reduce<LinePlan | undefined>((a, b) => (!a || b.text.length > a.text.length ? b : a), undefined);
+      if (line) out[`${n}-type`] = (line.type.start + line.type.end) / 2;
+      const wire = p.lines.find((l) => l.travel);
+      if (wire) out[`${n}-wire`] = (wire.travel!.start + wire.travel!.end) / 2;
+    });
+    const main = columns[0];
+    out[`step-${main.plans.length}`] = main.total >= total ? total : main.total;
+    return out;
+  }, [columns, total]);
   // Until the browser takes over, and whenever motion is unwelcome, the trace is finished.
-  const [clock, setClock] = useState(total);
-  const [playing, setPlaying] = useState(false);
-  // Waiting to be played for the first time: empty, under the large play button.
-  const [idle, setIdle] = useState(false);
+  const play = usePlayClock({
+    total,
+    speed,
+    cues,
+    stops: stepEnds,
+    marks,
+    keys: false,
+    // Typing is a span, not a point: it sounds on every frame that falls inside a line being typed.
+    onTick: (_, to) => {
+      if (typing.some((span) => to >= span.start && to < span.end)) sound('type');
+    },
+  });
+  const { t: clock, playing, idle, reduced, rw } = play;
   // Paused by the reader part-way through: every animation holds still until play.
   const [held, setHeld] = useState(false);
-  const [reduced, setReduced] = useState(false);
   const [wires, setWires] = useState<Wire[]>([]);
-  const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
+  const stage = play.stageProps.ref;
   const lineRefs = useRef(new Map<string, HTMLElement>());
   const itemRefs = useRef(new Map<string, HTMLElement>());
-  // The clock outside React's state, for the frame loop to read and the sounds to follow.
-  const now = useRef(total);
-  const seek = (value: number) => {
-    now.current = value;
-    setClock(value);
-  };
-
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(query.matches);
-    // `kern check` asks for stills, so its screenshots show the finished trace.
-    if (!query.matches && !(window as { kernStill?: boolean }).kernStill) {
-      seek(0);
-      setIdle(true);
-    }
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
-
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let before = performance.now();
-    const tick = (time: number) => {
-      const from = now.current;
-      const to = Math.min(total, from + Math.min(64, time - before) * speed);
-      before = time;
-      for (const c of cues) if (c.at > from && c.at <= to) play(c.cue);
-      if (typing.some((span) => to >= span.start && to < span.end)) play('type');
-      seek(to);
-      if (to >= total) return setPlaying(false);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, total, speed, cues, typing]);
-
-  // A replay un-plays the trace first, then plays it.
-  const rw = useRewind(stage, now, total, seek, () => setPlaying(true));
   const rewinding = rw.rewinding;
 
   // Where the connectors run. Measured from the page, so it follows the layout.
@@ -405,35 +390,26 @@ export default function Trace({ title, main, side, versus, prompt, count, speed 
 
   // Pressing a control is also what lets the browser start sound.
   const start = (from?: number) => {
-    unlock();
-    setIdle(false);
     setHeld(false);
     // A replay of something already played rewinds it first.
-    if (from === 0 && now.current > 0 && !reduced) {
-      setPlaying(false);
-      return rw.begin();
-    }
-    if (from !== undefined) seek(from);
-    setPlaying(true);
+    if (from === 0) return play.replay();
+    play.play(from);
   };
   const toggle = () => {
     if (rewinding) return;
     if (!playing) return start(finished ? 0 : undefined);
-    setPlaying(false);
+    play.pause();
     setHeld(true);
   };
   const jump = (c: number, i: number) => {
-    setPlaying(false);
-    rw.cancel();
-    setIdle(false);
     setHeld(false);
     // The last step is the finished trace; any other rests just before the next one starts.
     const col = columns[c];
-    seek(i === col.plans.length - 1 ? (col.total >= total ? total : col.total) : col.plans[i].span.end - 1);
+    play.hold(i === col.plans.length - 1 ? (col.total >= total ? total : col.total) : col.plans[i].span.end - 1);
   };
 
   // Space pauses and R replays while the pointer is over the figure or the focus is inside it.
-  useKeys(root, toggle, () => start(0));
+  useKeys(play.rootProps.ref, toggle, () => start(0));
 
   const transcript = (col: (typeof columns)[number], c: number) => {
     const done = t >= col.total;
@@ -555,10 +531,10 @@ export default function Trace({ title, main, side, versus, prompt, count, speed 
   const lit = meter ? new Set(locks(added.length, meter.total).slice(0, loaded)) : new Set<number>();
 
   return (
-    <div className="kern-trace" ref={root} data-kern-steps data-kern-sound data-versus={versus ? '' : undefined} data-finished={finished || undefined} data-idle={idle || undefined} data-kern-rewind={rewinding || undefined} data-paused={(held && !finished) || undefined}>
+    <div className="kern-trace" {...play.rootProps} data-kern-steps data-kern-sound data-versus={versus ? '' : undefined} data-finished={finished || undefined} data-paused={(held && !finished) || undefined}>
       <p className="kern-tag kern-trace-head">{title}</p>
 
-      <div className="kern-trace-stage" ref={stage} style={rw.style}>
+      <div className="kern-trace-stage" {...play.stageProps}>
         {columns.map(transcript)}
 
         {/* Under the transcript, always: the space is never empty, and nothing moves on first play. */}

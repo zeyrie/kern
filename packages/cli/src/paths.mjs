@@ -62,6 +62,13 @@ export function pagesHome() {
   return dir ? path.resolve(dir) : null;
 }
 
+/** The pages folder, or the error an --all command gives when none is set. */
+export function pagesHomeOrThrow() {
+  const home = pagesHome();
+  if (!home) throw new KernError('This command works on every page in your pages folder, and none is set.', 'Set it: kern pages <folder>');
+  return home;
+}
+
 /** A name, as opposed to a path: "dns-notes", not "./dns-notes", "a/b", "." or "~/x". */
 export const isName = (given) => !!given && !/[\\/]/.test(given) && !given.startsWith('.') && !given.startsWith('~');
 

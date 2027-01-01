@@ -14,11 +14,11 @@
 // It waits under a large play button and never starts by itself. Pressed variant by variant,
 // with reduced motion, and before any JavaScript has loaded, each variant is a complete
 // still. Replay rewinds; Space and R work as in every played figure.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, Search, TriangleAlert, X } from 'lucide-react';
-import { play, unlock, type Cue } from '../sound.ts';
+import { play as sound, type Cue } from '../sound.ts';
 import { tokens } from '../code.ts';
-import { useKeys, useRewind } from '../replay.tsx';
+import { still as atRest, useKeys, usePlayClock } from '../replay.tsx';
 import './sequence.css';
 
 export type Tone = 'muted' | 'accent' | 'positive' | 'caution' | 'negative' | 'info';
@@ -175,18 +175,6 @@ export default function Sequence({ title, file, actors, variants, keywords, init
 
   // A still (one variant, complete) or a moment on the timeline.
   const [still, setStill] = useState<number | null>(clamp(initialVariant, 0, last));
-  const [clock, setClock] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  // Waiting to be played for the first time, under the large play button.
-  const [idle, setIdle] = useState(false);
-  const [reduced, setReduced] = useState(false);
-  const now = useRef(0);
-  const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const seek = (value: number) => {
-    now.current = value;
-    setClock(value);
-  };
 
   const cues = useMemo(() => {
     const out: { at: number; cue: Cue }[] = [];
@@ -199,36 +187,45 @@ export default function Sequence({ title, file, actors, variants, keywords, init
   }, [plans, variants]);
   const typing = useMemo(() => plans.flatMap((p) => p.types.map((s) => ({ start: p.offset + s.start, end: p.offset + s.end }))), [plans]);
 
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(query.matches);
-    // `kern check` asks for stills. A reader who can play it finds it at the start.
-    if (!query.matches && !(window as { kernStill?: boolean }).kernStill) {
+  const stops = useMemo(() => plans.map((p) => p.offset + p.length), [plans]);
+  // The moments worth checking, per variant: the source half typed, the last message half drawn,
+  // the glass over each finding, and the iris half closed before the next variant.
+  const marks = useMemo(() => {
+    const out: Record<string, number> = {};
+    plans.forEach((p, i) => {
+      const n = `step-${i + 1}`;
+      if (p.types.length) out[`${n}-type`] = p.offset + (p.types[0].start + p.types[p.types.length - 1].end) / 2;
+      const d = p.draws[p.draws.length - 1];
+      if (d) out[`${n}-draw`] = p.offset + (d.start + d.end) / 2;
+      p.looks.forEach((look, k) => (out[`${n}-look-${k + 1}`] = p.offset + look.at));
+      if (i < last) out[`${n}-iris`] = p.offset + p.length - 160;
+    });
+    return out;
+  }, [plans, last]);
+
+  // The clock starts at 0 and stays there until played: before that the figure shows its still.
+  const play = usePlayClock({
+    total,
+    initial: 0,
+    stops,
+    cues,
+    marks,
+    keys: false,
+    // Typing is a span, not a point: it sounds on every frame that falls inside a line being written.
+    onTick: (_, to) => {
+      if (typing.some((span) => to >= span.start && to < span.end)) sound('type');
+    },
+    onSeek: (ms) => {
       setStill(null);
-      setIdle(true);
-    }
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
+      play.hold(ms);
+    },
+  });
+  const { t: clock, playing, idle, reduced, now, rw } = play;
 
   useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let before = performance.now();
-    const tick = (time: number) => {
-      const from = now.current;
-      const to = Math.min(total, from + clamp(time - before, 0, 64));
-      before = time;
-      for (const c of cues) if (c.at > from && c.at <= to) play(c.cue);
-      if (typing.some((span) => to >= span.start && to < span.end)) play('type');
-      seek(to);
-      if (to >= total) return setPlaying(false);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, total, cues, typing]);
+    // `kern check` asks for stills. A reader who can play it finds it at the start.
+    if (!atRest()) setStill(null);
+  }, []);
 
   const moving = still === null;
   const index = moving ? Math.max(0, plans.findLastIndex((p) => clock >= p.offset)) : still;
@@ -244,45 +241,34 @@ export default function Sequence({ title, file, actors, variants, keywords, init
 
   // Pressing a control is also what lets the browser start sound.
   const start = (from: number) => {
-    unlock();
-    seek(from);
     setStill(null);
-    setIdle(false);
-    setPlaying(true);
+    play.play(from);
   };
-  // A replay un-plays the figure first: its clock runs back under a band of distortion.
-  const rw = useRewind(stage, now, total, seek, () => setPlaying(true));
   const replay = () => {
-    if (idle || reduced) return start(0);
-    unlock();
-    setPlaying(false);
     if (still !== null) {
-      seek(plans[still].offset + plans[still].length - 1);
       setStill(null);
+      if (!idle && !reduced) play.hold(plans[still].offset + plans[still].length - 1);
     }
-    if (now.current <= 0) return start(0);
-    rw.begin();
+    play.replay();
   };
   const toggle = () => {
     if (rw.rewinding) return;
-    if (playing) return setPlaying(false);
+    if (playing) return play.pause();
     if (finished && !idle) return replay();
     if (moving) return start(now.current);
     start(idle ? 0 : plans[index].offset);
   };
   const go = (i: number) => {
-    setPlaying(false);
-    rw.cancel();
-    setIdle(false);
+    play.hold();
     setStill(i);
   };
-  useKeys(root, toggle, replay);
+  useKeys(play.rootProps.ref, toggle, replay);
 
   // Where the glass goes: the middle of each finding's target, measured from the stage.
   const findings = variant.findings ?? [];
   const [spots, setSpots] = useState<{ rest: [number, number]; at: ([number, number] | undefined)[] }>({ rest: [0, 0], at: [] });
   useLayoutEffect(() => {
-    const el = stage.current;
+    const el = play.stageProps.ref.current;
     if (!el) return;
     const measure = () => {
       const box = el.getBoundingClientRect();
@@ -331,7 +317,7 @@ export default function Sequence({ title, file, actors, variants, keywords, init
   const decided = t >= p.verdict;
 
   return (
-    <div className="kern-seq" ref={root} data-kern-steps data-kern-sound data-idle={idle || undefined} data-kern-rewind={rw.rewinding || undefined}>
+    <div className="kern-seq" {...play.rootProps} data-kern-steps data-kern-sound>
       <div className="kern-seq-head">
         <p className="kern-tag">{title}</p>
         <button type="button" className="kern-tag kern-seq-play" onClick={toggle} data-kern-play data-kern-tip="Space · R to replay" data-kern-tip-end>
@@ -340,7 +326,7 @@ export default function Sequence({ title, file, actors, variants, keywords, init
         </button>
       </div>
 
-      <div className="kern-seq-stage" ref={stage} style={rw.style}>
+      <div className="kern-seq-stage" {...play.stageProps}>
         <div className="kern-seq-body" data-source={hasSource || undefined} style={{ clipPath: fade < 1 ? `circle(${fade * 72}%)` : undefined, '--kern-lines': most((v) => v.source?.length ?? 0), '--kern-msgs': most((v) => v.messages.length), '--kern-notes': most((v) => (v.findings ?? []).filter((f) => f.message !== undefined).length), '--kern-checks': most((v) => (v.checks?.length ?? 0) + (v.summary ? 2 : 0)) } as React.CSSProperties}>
           {hasSource && (
             <div className="kern-seq-source">
@@ -473,9 +459,10 @@ export default function Sequence({ title, file, actors, variants, keywords, init
         )}
       </div>
 
+      {/* The progress line over the current step is gone at the step's last moment, so a played step ends on its still. */}
       <ol className="kern-seq-steps" data-single={variants.length < 2 || undefined}>
         {variants.map((v, i) => (
-          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished ? ({ '--kern-progress': clamp(local / p.length, 0, 1) } as React.CSSProperties) : undefined}>
+          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished && local < p.length - 1 ? ({ '--kern-progress': clamp(local / p.length, 0, 1) } as React.CSSProperties) : undefined}>
             <button type="button" onClick={() => go(i)} data-kern-step aria-current={i === index ? 'step' : undefined}>
               <span className="kern-seq-step-no">{i + 1}</span>
               <span className="kern-tag">{v.label}</span>

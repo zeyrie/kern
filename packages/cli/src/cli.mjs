@@ -18,14 +18,23 @@ const HELP = `kern — a designed, interactive web page from your content
   kern pages [folder | --unset]                    the pages folder: set it, and kern init <name> makes new pages
                                                    in it and any command finds them by name (kern serve <name>).
                                                    Without an argument: show it and the pages in it
-  kern check [dir] [--no-browser] [--no-shots]     lint, build, look at the page in a browser, weigh it
-                                                   (--draft allows leftover starter text)
+  kern check [dir | --all] [--baseline <label>]    lint, build, look at the page in a browser, weigh it
+                                                   (--draft allows leftover starter text; --no-browser and
+                                                   --no-shots skip those parts). --baseline saves its screenshots
+                                                   as a named baseline for kern diff; --all checks every page in
+                                                   the pages folder
+                                                   --no-moments: skip visiting played figures' moments (drafting)
+                                                   --thorough: also visit them in dark and at 1024 and 1800 px
   kern shot [dir] [--at <selector>] [steps]        one screenshot of one thing in one state, for what check does
                                                    not photograph: a hover, a click, a figure mid-play. Steps run
                                                    in the order given: --play, --click <sel>, --hover <sel>,
-                                                   --press <key>, --type "<sel>=text", --wait <ms>. Also --phone,
+                                                   --press <key>, --type "<sel>=text", --wait <ms>, --seek <mark |
+                                                   ms | 50% | all> (a played figure at a moment). Also --phone,
                                                    --dark, --full (whole page), --still, --reduced, --lang <code>,
                                                    --out <file>, --no-build (the page as last built)
+  kern diff [dir] [label] [--to <label>] [--all]   compare the last check's pictures with a saved baseline, pixel
+                                                   by pixel: report and before | after | diff pictures; exit 1
+                                                   if any changed
   kern build [dir]                                 build the page to dist/: a static folder for any host
   kern serve [dir] [--port <n>] [--no-watch]       build, then serve dist/ as a host would, until Ctrl-C; a saved
                                                    change rebuilds the page and reloads the browser
@@ -64,6 +73,13 @@ const { values: flags, positionals, tokens } = parseArgs({
     kit: { type: 'boolean' },
     'no-browser': { type: 'boolean' },
     'no-shots': { type: 'boolean' },
+    'no-moments': { type: 'boolean' },
+    thorough: { type: 'boolean' },
+    seek: { type: 'string', multiple: true },
+    baseline: { type: 'string' },
+    to: { type: 'string' },
+    threshold: { type: 'string' },
+    tolerance: { type: 'string' },
     'no-watch': { type: 'boolean' },
     draft: { type: 'boolean' },
     background: { type: 'boolean' },
@@ -90,7 +106,30 @@ const { values: flags, positionals, tokens } = parseArgs({
     out: { type: 'string' },
   },
 });
-const [command, arg] = positionals;
+const [command, ...rest] = positionals;
+const arg = rest[0];
+class UsageError extends Error {}
+const LABEL = /^[a-z0-9][a-z0-9._-]*$/;
+const badLabel = (label) => {
+  throw new UsageError(`"${label}" is not a baseline name: use lower-case letters, digits, dots, dashes and underscores.`);
+};
+const openFile = (file) => spawn(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open', [file], { stdio: 'ignore', detached: true }).unref();
+const diffOptions = () => {
+  let threshold = 16;
+  let tolerance = 0.05;
+  if (flags.threshold !== undefined) {
+    const v = flags.threshold;
+    if (typeof v !== 'string' || !/^\d+$/.test(v) || Number(v) > 255) throw new UsageError(`--threshold must be an integer from 0 to 255 (got "${v}").`);
+    threshold = Number(v);
+  }
+  if (flags.tolerance !== undefined) {
+    const v = flags.tolerance;
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    if (!Number.isFinite(n) || n < 0 || n > 100) throw new UsageError(`--tolerance must be a number from 0 to 100 (got "${v}").`);
+    tolerance = n;
+  }
+  return { ...(flags.to !== undefined && { to: flags.to }), threshold, tolerance };
+};
 const print = (text) => process.stdout.write(text + '\n');
 // In a terminal, web addresses are links (OSC 8) and underlined, so they can be clicked or tapped.
 // Piped output and --json stay plain text.
@@ -111,6 +150,8 @@ function showIssues(r) {
   lines.push(`${r.page}: ${r.ok ? 'passed' : 'failed'} — ${r.errors} error(s), ${r.warnings} warning(s), exit ${r.ok ? 0 : 1}. Ran: ${r.ran.join(', ')}.`);
   if (r.served) lines.push(`kern serve is running for this page (${r.served}): checked as it built it, without building again.`);
   if (r.ok && !r.looked && r.ran.includes('build')) lines.push('NOT A FULL CHECK: the page was not looked at in a browser.');
+  if (r.looked && flags['no-moments']) lines.push('Moments inside played figures were not checked (--no-moments): not a full check.');
+  if (r.moments?.visited) lines.push(`Moments: ${r.moments.visited} visited in ${r.moments.figures.length} played figure(s) (${(r.moments.ms / 1000).toFixed(1)} s).`);
   if (r.sizes) {
     const kb = (n) => (n == null ? 'n/a' : `${Math.round(n / 1000)} KB`);
     const of = (k) => `${kb(r.sizes[k])} of ${kb(r.budget[k])}`;
@@ -124,6 +165,7 @@ function showIssues(r) {
     lines.push(`Screenshots (${r.shots.length}) in ${dir}/ — look at them before calling the page done:`);
     lines.push(`  ${r.shots.map((s) => s.slice(dir.length + 1)).join('  ')}`);
   }
+  if (r.baseline) lines.push(`Saved as baseline "${r.baseline.label}" (${r.baseline.pictures} pictures) in ${r.baseline.dir}.${r.baseline.replaced ? ' It replaced the one there.' : ''}`);
   return lines.join('\n');
 }
 
@@ -172,6 +214,7 @@ function showBlock(b) {
     '',
     `  Use: ${b.use}`,
     ...(b.avoid ? [`  Avoid: ${b.avoid}`] : []),
+    ...(b.marks ? [`  Marks: ${b.marks}`] : []),
     ...(props.length ? ['', '  Props:', ...props.map(([k, v]) => `    ${k}: ${v}`)] : []),
     '',
     '  Example:',
@@ -208,14 +251,59 @@ try {
     out(result, showDoctor);
     process.exitCode = result.ok ? 0 : 1;
   } else if (command === 'check') {
-    const result = await kern.check(arg, { kit: !!flags.kit, browser: !flags['no-browser'], shots: !flags['no-shots'], draft: !!flags.draft });
-    out(result, showIssues);
-    process.exitCode = result.ok ? 0 : 1;
+    const baseline = flags.baseline === true ? 'baseline' : flags.baseline;
+    if (flags.baseline !== undefined && (typeof baseline !== 'string' || !LABEL.test(baseline))) badLabel(baseline);
+    const options = { kit: !!flags.kit, browser: !flags['no-browser'], shots: !flags['no-shots'], draft: !!flags.draft, moments: !flags['no-moments'], thorough: !!flags.thorough, ...(flags.baseline !== undefined && { baseline }) };
+    if (flags.all) {
+      const result = await kern.checkAll(options);
+      out(result, (r) => r.pages.map((p) => (p.error ? `  ${p.page}  ${p.error}` : `  ${p.page}  ${p.ok ? 'passed' : 'failed'}  ${p.errors} error(s), ${p.warnings} warning(s)${p.baseline ? `  saved as ${p.baseline.label}` : ''}`)).join('\n'));
+      process.exitCode = result.ok ? 0 : 1;
+    } else {
+      const result = await kern.check(arg, options);
+      out(result, showIssues);
+      process.exitCode = result.ok ? 0 : 1;
+    }
+  } else if (command === 'diff') {
+    const options = diffOptions();
+    if (flags.all) {
+      if (rest.length < 1) throw new UsageError('kern diff --all needs a baseline label.');
+      const label = rest[0];
+      if (!LABEL.test(label)) badLabel(label);
+      const result = await kern.diffAll(label, options);
+      if (flags.open) openFile(result.file);
+      out(result, (r) => [`Compared ${r.pages.length} page(s) with baseline "${r.from}": ${r.file}`, ...r.pages.map((p) => `  ${p.page}  ${p.error ? p.error : p.ok ? 'passed' : 'changed'}`)].join('\n'));
+      process.exitCode = result.ok ? 0 : 1;
+    } else if (!rest.length) {
+      const result = kern.baselines(arg);
+      out(result, (r) => (r.baselines.length ? [`${r.page}: ${r.baselines.length} baseline(s)`, ...r.baselines.map((b) => `  ${b.label}  ${b.pictures} pictures  ${b.at ?? 'unknown time'}  ${b.mb} MB`)].join('\n') : `${r.page} has no baselines. Save one with: kern check --baseline <label>`));
+      process.exitCode = 0;
+    } else {
+      let dir;
+      let label;
+      if (rest.length >= 2) [dir, label] = rest;
+      else label = rest[0];
+      if (!LABEL.test(label)) badLabel(label);
+      if (options.to !== undefined && (typeof options.to !== 'string' || !LABEL.test(options.to))) badLabel(options.to);
+      const result = await kern.diff(dir, label, options);
+      if (flags.open) openFile(result.report.startsWith('~/') ? path.join(process.env.HOME ?? '', result.report.slice(2)) : path.resolve(result.report));
+      out(result, (r) => {
+        const changed = r.counts.changed + r.counts.size + r.counts.moved + r.counts.missing + r.counts.new;
+        const lines = [`${r.page}: ${r.from} → ${r.to}: ${changed} of ${r.results.length} pictures changed`, `Report: ${r.report}`];
+        if (r.results.some((x) => x.triptych)) lines.push(`The changes, one picture each: ${r.folder}/*.png`);
+        if (r.browser.differs) lines.push(`The baseline was made with browser ${r.browser.from ?? 'unknown'}, these pictures with ${r.browser.to ?? 'unknown'}: some differences may be the browser's.`);
+        return lines.join('\n');
+      });
+      process.exitCode = result.ok ? 0 : 1;
+    }
   } else if (command === 'shot') {
     // The steps, in the order they were written.
-    const steps = tokens.filter((t) => t.kind === 'option' && ['click', 'hover', 'type', 'press', 'wait', 'play'].includes(t.name)).map((t) => ({ do: t.name, value: t.value }));
+    const steps = tokens.filter((t) => t.kind === 'option' && ['click', 'hover', 'type', 'press', 'wait', 'play', 'seek'].includes(t.name)).map((t) => ({ do: t.name, value: t.value }));
+    // A moment's form is checked before anything is built.
+    for (const s of steps.filter((s) => s.do === 'seek')) {
+      if (typeof s.value !== 'string' || s.value.length > 40 || !/^(\d+(ms)?|\d+(\.\d+)?%|all|[a-z0-9]+(-[a-z0-9]+)*)$/.test(s.value)) throw new UsageError(`--seek needs a mark name, a time (1200, 1200ms) or a share (50%), got "${s.value ?? ''}".`);
+    }
     const result = await kern.shot(arg, { build: !flags['no-build'], at: flags.at, steps, phone: !!flags.phone, dark: !!flags.dark, full: !!flags.full, still: !!flags.still, reduced: !!flags.reduced, lang: flags.lang, out: flags.out });
-    out(result, (r) => [`Saved ${r.file} (${r.width} × ${r.height}${steps.length ? `, after ${steps.map((s) => s.do).join(', ')}` : ''}). Look at it.`, ...r.errors.map((e) => `Script error on the page: ${e}`)].join('\n'));
+    out(result, (r) => [r.files ? `Saved ${r.files.length} pictures, one per moment, in ${r.file.slice(0, r.file.lastIndexOf('/'))}/ (${r.width} × ${r.height}). Look at them.` : `Saved ${r.file} (${r.width} × ${r.height}${steps.length ? `, after ${steps.map((s) => s.do).join(', ')}` : ''}). Look at it.`, ...r.errors.map((e) => `Script error on the page: ${e}`)].join('\n'));
   } else if (command === 'build') {
     out(await kern.build(arg), (r) => {
       const kb = (n) => `${Math.round(n / 1000)} KB`;
@@ -253,7 +341,7 @@ try {
     out(kern.custom(arg, { all: !!flags.all }), (list) => showCustom(list, !!flags.all));
   } else if (command === 'gallery') {
     const result = kern.gallery();
-    if (flags.open) spawn(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open', [result.file], { stdio: 'ignore', detached: true }).unref();
+    if (flags.open) openFile(result.file);
     out(result, (r) => {
       const todo = r.pages.filter((p) => !p.built || !p.cover);
       return [`The gallery of ${r.pages.length} page(s) in ${r.home}: ${r.file}`, ...(todo.length ? [`Not built or not checked yet, so shown without a link or a cover: ${todo.map((p) => p.name).join(', ')} (kern check <name>)`] : []), flags.open ? 'Opened in your browser.' : 'Open it: kern gallery --open'].join('\n');
@@ -265,8 +353,14 @@ try {
     process.exitCode = 2;
   }
 } catch (error) {
-  if (!(error instanceof kern.KernError)) throw error;
-  if (flags.json) print(JSON.stringify({ ok: false, error: error.message, fix: error.fix }, null, 2));
-  else process.stderr.write(`${error.message}${error.fix ? `\n${error.fix}` : ''}\n`);
-  process.exitCode = 1;
+  if (error instanceof UsageError) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 2;
+  } else if (error instanceof kern.KernError) {
+    if (flags.json) print(JSON.stringify({ ok: false, error: error.message, fix: error.fix }, null, 2));
+    else process.stderr.write(`${error.message}${error.fix ? `\n${error.fix}` : ''}\n`);
+    process.exitCode = 1;
+  } else {
+    throw error;
+  }
 }

@@ -2,13 +2,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, givenDir, kitDir, modulesDir, pagesHome, pagesIn, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
+import { createHash } from 'node:crypto';
+import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, givenDir, kitDir, modulesDir, pagesHome, pagesHomeOrThrow, pagesIn, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
 import { lint } from './lint.mjs';
 import { gallery } from './gallery.mjs';
+import { baselines, baselineDir, checkLabel, diffAll, diffProject, saveBaseline } from './diff.mjs';
 import { announce, rebuiltSince, servedBuild, withdraw } from './serving.mjs';
 import { formats, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
-export { KernError, lint, init, migrate, pages, gallery, formats, themes, version };
+export { KernError, lint, init, migrate, pages, gallery, formats, themes, version, diffAll, baselines };
 
 const starter = path.join(root, 'starter');
 const astroBin = path.join(modulesDir, 'astro', 'bin', 'astro.mjs');
@@ -444,11 +446,15 @@ export async function shot(given, { build: fresh = true, ...options } = {}) {
 /**
  * Run every check on a project.
  * @param {string} [given] the project's folder; the one the command is run in when left out
- * @param {{ kit?: boolean, browser?: boolean, shots?: boolean, draft?: boolean }} [options] `draft` allows starter
- *   text; `kit` also lints Kern's kit (for work on Kern itself)
+ * @param {{ kit?: boolean, browser?: boolean, shots?: boolean, draft?: boolean, moments?: boolean, thorough?: boolean }} [options]
+ *   `draft` allows starter text; `kit` also lints Kern's kit (for work on Kern itself); `moments: false` skips the
+ *   visit to every mark of the played figures (not a full check then); `thorough` also visits them in dark and at
+ *   1024 and 1800 px
  * @returns `looked`: whether the page was looked at in a browser. A check that passes without it is not a full one.
+ *   `moments`: the played figures and the marks visited, or null when they were not.
  */
-export async function check(given, { kit = false, browser = true, shots = true, draft = false } = {}) {
+export async function check(given, { kit = false, browser = true, shots = true, draft = false, baseline, moments = true, thorough = false } = {}) {
+  if (baseline !== undefined) checkLabel(baseline);
   const dir = projectDir(given);
   const slug = path.basename(dir);
   const dist = path.join(dir, 'dist');
@@ -458,6 +464,10 @@ export async function check(given, { kit = false, browser = true, shots = true, 
   let sizes = null;
   let limits = null;
   let raised = [];
+  let heights = null;
+  let browserVersion = null;
+  let shotsManifest = null;
+  let swept = null;
 
   ran.push('tokens');
   const tokens = await buildTokens();
@@ -479,6 +489,9 @@ export async function check(given, { kit = false, browser = true, shots = true, 
     built = false;
     looked = false;
     loaded = undefined;
+    heights = null;
+    browserVersion = null;
+    swept = null;
     if (tokens.ok) {
       if (attempt === 1) ran.push('build');
       try {
@@ -500,15 +513,23 @@ export async function check(given, { kit = false, browser = true, shots = true, 
       } else {
         looked = true;
         if (!ran.includes('browser')) ran.push('browser');
+        // Keep the last check's pictures as `previous` before this one writes new ones.
+        if (attempt === 1 && shots) keepPrevious(dir);
         // The checks drive a real browser; if they break off, say so as a result, not as a stack trace.
-        const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir) }).catch((error) => ({
+        const result = await browserChecks({ dist, outDir: path.join(dir, '.kern', 'shots'), shots, languages: otherLanguages(dir), moments, thorough }).catch((error) => ({
           issues: [{ rule: 'check/broke', severity: 'error', message: `The browser checks broke off before they finished: ${String(error.message ?? error).split('\n')[0].slice(0, 300)}`, fix: 'This is a fault in Kern\'s check, not necessarily in the page. Run kern check --no-browser to see lint and build results, and kern shot to look at the page. If one figure or block triggers it, try the page without it to find which, and report it: https://github.com/zeyrie/kern/issues' }],
           shots: [],
           loaded: undefined,
+          heights: {},
+          browser: null,
+          moments: null,
         }));
         issues.push(...result.issues);
         saved = result.shots;
         loaded = result.loaded;
+        heights = result.heights ?? null;
+        browserVersion = result.browser ?? null;
+        swept = result.moments ?? null;
       }
     }
     if (!served || !rebuiltSince(dir, served.started)) break;
@@ -523,11 +544,93 @@ export async function check(given, { kit = false, browser = true, shots = true, 
     raised = b.raised;
   }
 
+  let baselineSaved;
+  if (looked && shots) {
+    const shotsDir = path.join(dir, '.kern', 'shots');
+    const files = fs.existsSync(shotsDir) ? fs.readdirSync(shotsDir).filter((f) => f.endsWith('.jpg')).sort() : [];
+    const kitFile = path.join(dir, '.kern', 'kit.stamp');
+    const kitStamp = fs.existsSync(kitFile) ? fs.readFileSync(kitFile, 'utf8') : null;
+    shotsManifest = {
+      kern: version,
+      kit: kitStamp,
+      browser: browserVersion,
+      platform: process.platform,
+      arch: process.arch,
+      at: new Date().toISOString(),
+      heights: heights ?? {},
+      shots: files.map((file) => ({ file, sha1: createHash('sha1').update(fs.readFileSync(path.join(shotsDir, file))).digest('hex') })),
+    };
+    fs.mkdirSync(path.join(dir, '.kern'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.kern', 'shots.json'), JSON.stringify(shotsManifest, null, 2));
+  }
+  if (baseline !== undefined) {
+    if (shotsManifest && shotsManifest.shots.length) {
+      baselineSaved = saveBaseline(dir, baseline, path.join(dir, '.kern', 'shots'), shotsManifest);
+    } else {
+      baselineSaved = null;
+      issues.push({ rule: 'diff/baseline', severity: 'warning', message: `Nothing was saved as baseline "${baseline}": the page was not looked at in a browser.`, fix: 'Run the full check (with a browser, without --no-shots).' });
+    }
+  }
+
   locate(dir, issues);
   const errors = issues.filter((i) => i.severity === 'error').length;
   // A record of this check: when, how it went, and which rules fired.
   const rules = [...issues.reduce((m, i) => m.set(`${i.severity} ${i.rule}`, (m.get(`${i.severity} ${i.rule}`) ?? 0) + 1), new Map())].map(([key, count]) => ({ severity: key.split(' ')[0], rule: key.split(' ')[1], count }));
   fs.mkdirSync(path.join(dir, '.kern'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built, sizes, rules }, null, 2));
-  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir), served: served?.url ?? null };
+  fs.writeFileSync(path.join(dir, '.kern', 'check.json'), JSON.stringify({ at: new Date().toISOString(), ok: errors === 0, errors, warnings: issues.length - errors, full: looked && !draft && built && moments, sizes, heights, rules }, null, 2));
+  return { page: slug, ok: errors === 0, errors, warnings: issues.length - errors, looked, ran, issues, shots: saved, sizes, budget: limits, budgetSet: raised, custom: custom(dir), served: served?.url ?? null, moments: swept, ...(baseline !== undefined && { baseline: baselineSaved }) };
+}
+
+/** Move the last check's pictures and manifest to the `previous` baseline, if there are any. */
+function keepPrevious(dir) {
+  const shotsDir = path.join(dir, '.kern', 'shots');
+  const manifestFile = path.join(dir, '.kern', 'shots.json');
+  if (!fs.existsSync(shotsDir) || !fs.existsSync(manifestFile)) return;
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  } catch {
+    return;
+  }
+  const target = baselineDir(dir, 'previous');
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    fs.renameSync(shotsDir, target);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    fs.cpSync(shotsDir, target, { recursive: true });
+    fs.rmSync(shotsDir, { recursive: true, force: true });
+  }
+  fs.writeFileSync(path.join(target, 'baseline.json'), JSON.stringify({ ...manifest, label: 'previous' }, null, 2));
+  fs.rmSync(manifestFile, { force: true });
+}
+
+/**
+ * Compare a project's last check (or another baseline) with a baseline.
+ * @param {string} [given] the project's folder; the one the command is run in when left out
+ */
+export async function diff(given, from, options = {}) {
+  checkLabel(from);
+  if (options.to !== undefined) checkLabel(options.to);
+  return diffProject(projectDir(given), from, options);
+}
+
+/**
+ * Check every page in the pages folder, one after another.
+ * @returns {{ ok: boolean, pages: { page: string, ok: boolean, errors?: number, warnings?: number, looked?: boolean, baseline?: object | null, error?: string }[] }}
+ */
+export async function checkAll(options = {}) {
+  const home = pagesHomeOrThrow();
+  const pages = [];
+  for (const name of pagesIn(home)) {
+    try {
+      const r = await check(path.join(home, name), options);
+      pages.push({ page: name, ok: r.ok, errors: r.errors, warnings: r.warnings, looked: r.looked, ...(options.baseline !== undefined && { baseline: r.baseline }) });
+    } catch (error) {
+      if (!(error instanceof KernError)) throw error;
+      pages.push({ page: name, ok: false, error: error.message });
+    }
+  }
+  return { ok: pages.every((p) => p.ok), pages };
 }

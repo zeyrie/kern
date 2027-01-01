@@ -568,6 +568,14 @@
   }
 }
 
+/* Where motion is not welcome to the page (no data-kern-motion on <html>: kern check's stills and seeks), the
+   figure's one-shot entrances are not played: each element is simply drawn as it ends. Played at load, an entrance
+   that fades could leave its element on a layer of its own or not, by timing, and the same still came out a pixel
+   apart from one check to the next. Readers who welcome motion see every entrance as before. */
+:root:not([data-kern-motion]) .kern-cycle-centre-in {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kern-cycle *,
   .kern-cycle *::before {

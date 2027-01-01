@@ -4,9 +4,43 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { cleanup, folder, kern, kernIn, kernWith, project, root } from './helpers.mjs';
+import { loadSharp } from '../src/images.mjs';
 
 after(cleanup);
+
+const sharp = loadSharp();
+const sha1 = (file) => createHash('sha1').update(fs.readFileSync(file)).digest('hex');
+
+// A flat picture, with an optional solid block where a change is wanted.
+async function picture(file, { width = 200, height = 100, block } = {}) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  let img = sharp({ create: { width, height, channels: 3, background: '#ffffff' } });
+  if (block) img = img.composite([{ input: { create: { width: block.w, height: block.h, channels: 3, background: block.color ?? '#000000' } }, left: block.x ?? 0, top: block.y ?? 0 }]);
+  await img.jpeg({ quality: 85 }).toFile(file);
+}
+
+// Write a set of pictures and its manifest: a baseline folder, or `.kern/shots/`.
+async function writeSet(folder, manifestFile, specs, { heights = {}, browser = '143.0.1', at = '2027-01-01T00:00:00.000Z' } = {}) {
+  fs.mkdirSync(folder, { recursive: true });
+  const shots = [];
+  for (const [name, options] of Object.entries(specs)) {
+    await picture(path.join(folder, name), options);
+    shots.push({ file: name, sha1: sha1(path.join(folder, name)) });
+  }
+  const manifest = { kern: '0.2.0', kit: null, browser, platform: process.platform, arch: process.arch, at, heights, shots };
+  fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));
+  return manifest;
+}
+
+const diffProject = async (name, { from, to, heightsFrom = {}, heightsTo = {}, browserFrom = '143.0.1', browserTo = '143.0.1' } = {}) => {
+  const dir = project(name);
+  await writeSet(path.join(dir, '.kern/baselines/b'), path.join(dir, '.kern/baselines/b/baseline.json'), from, { heights: heightsFrom, browser: browserFrom });
+  await writeSet(path.join(dir, '.kern/shots'), path.join(dir, '.kern/shots.json'), to, { heights: heightsTo, browser: browserTo });
+  return dir;
+};
 
 test('help: no arguments, --help and help all print usage and exit 0; --version prints the version', () => {
   for (const args of [[], ['--help'], ['help']]) {
@@ -323,6 +357,11 @@ test('catalog covers every component in the kit, and every import it names exist
     }
     assert.ok(b.use && b.example, `${b.name} needs "use" and "example"`);
   }
+  // Every played figure names its marks, so an agent can ask kern shot --seek for one without reading the source.
+  for (const name of ['Trace', 'Scene', 'Sequence', 'Gates', 'Cycle']) {
+    assert.match(blocks.find((b) => b.name === name)?.marks ?? '', /\bstep-N\b/, `${name} needs "marks"`);
+  }
+  assert.match(kern('catalog', 'Scene').out, /^  Marks: step-N .*step-N-send/m);
 });
 
 test('catalog documents every prop Trace, Scene and Preview take for their effects', () => {
@@ -356,4 +395,158 @@ test('shot: outside a project it is an error with a fix', () => {
   const r = kernIn(folder('nothing'), 'shot');
   assert.equal(r.code, 1);
   assert.match(r.err, /kern init/);
+});
+
+test('shot --seek: a moment that is not a mark, a time or a share is a usage error, before anything is built', () => {
+  const dir = project('seek-usage', '--format', 'essay');
+  for (const bad of ['', '%', 'A B', 'x'.repeat(41)]) {
+    const started = Date.now();
+    const r = kernIn(dir, 'shot', '--seek', bad);
+    assert.equal(r.code, 2, `${JSON.stringify(bad)}: ${r.err || r.out}`);
+    assert.match(r.err, /--seek needs a mark name, a time \(1200, 1200ms\) or a share \(50%\)/);
+    assert.ok(Date.now() - started < 5000, 'no build ran');
+  }
+  assert.ok(!fs.existsSync(path.join(dir, 'dist')), 'nothing was built');
+});
+
+test('diff: identical pictures pass with every status same', async () => {
+  const specs = { 'desktop-light-01.jpg': {}, 'mobile-light-01.jpg': {}, 'scene-1-step-1-desktop.jpg': {} };
+  const dir = await diffProject('same', { from: specs, to: specs });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 0, r.err || r.out);
+  const j = r.json();
+  assert.equal(j.ok, true);
+  assert.equal(j.counts.same, 3);
+  assert.ok(j.results.every((x) => x.status === 'same'));
+});
+
+test('diff: a changed picture fails, gets a triptych, and is named in the report', async () => {
+  const dir = await diffProject('changed', {
+    from: { 'desktop-light-01.jpg': {} },
+    to: { 'desktop-light-01.jpg': { block: { w: 40, h: 40, x: 20, y: 20 } } },
+  });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 1);
+  const j = r.json();
+  const changed = j.results.find((x) => x.file === 'desktop-light-01.jpg');
+  assert.equal(changed.status, 'changed');
+  assert.ok(changed.percent > 0.05, String(changed.percent));
+  const png = path.join(dir, changed.triptych);
+  assert.ok(fs.existsSync(png));
+  assert.equal((await sharp(png).metadata()).width, 3 * 200 + 2 * 16);
+  const html = fs.readFileSync(path.join(dir, j.report), 'utf8');
+  assert.match(html, /desktop-light-01\.jpg/);
+});
+
+test('diff: a small change under the tolerance passes as under', async () => {
+  const dir = await diffProject('under', {
+    from: { 'desktop-light-01.jpg': { width: 400, height: 400 } },
+    to: { 'desktop-light-01.jpg': { width: 400, height: 400, block: { w: 2, h: 2, x: 10, y: 10 } } },
+  });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 0, r.err || r.out);
+  const j = r.json();
+  assert.equal(j.results[0].status, 'under');
+});
+
+test('diff: size, missing and new pictures fail as their own statuses', async () => {
+  const dir = await diffProject('statuses', {
+    from: { 'desktop-light-01.jpg': {}, 'scene-1-step-1-desktop.jpg': {}, 'desktop-dark-01.jpg': {} },
+    to: { 'desktop-light-01.jpg': {}, 'desktop-dark-01.jpg': { height: 120 }, 'mobile-light-01.jpg': {} },
+  });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 1);
+  const j = r.json();
+  const status = (file) => j.results.find((x) => x.file === file).status;
+  assert.equal(status('desktop-light-01.jpg'), 'same');
+  assert.equal(status('desktop-dark-01.jpg'), 'size');
+  assert.equal(status('scene-1-step-1-desktop.jpg'), 'missing');
+  assert.equal(status('mobile-light-01.jpg'), 'new');
+  assert.equal(j.ok, false);
+});
+
+test('diff: --tolerance 100 lets a changed picture pass', async () => {
+  const dir = await diffProject('tolerant', {
+    from: { 'desktop-light-01.jpg': {} },
+    to: { 'desktop-light-01.jpg': { block: { w: 40, h: 40, x: 20, y: 20 } } },
+  });
+  const r = kernIn(dir, 'diff', 'b', '--tolerance', '100', '--json');
+  assert.equal(r.code, 0, r.err || r.out);
+  assert.equal(r.json().ok, true);
+});
+
+test('diff: later slices of a taller page are moved from the first changed slice', async () => {
+  const dir = await diffProject('moved', {
+    from: { 'desktop-light-01.jpg': {}, 'desktop-light-02.jpg': {}, 'desktop-light-03.jpg': {} },
+    to: {
+      'desktop-light-01.jpg': {},
+      'desktop-light-02.jpg': { block: { w: 40, h: 40, x: 20, y: 20 } },
+      'desktop-light-03.jpg': { block: { w: 40, h: 40, x: 20, y: 20 } },
+    },
+    heightsFrom: { 'desktop-light': 1000 },
+    heightsTo: { 'desktop-light': 1200 },
+  });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 1);
+  const j = r.json();
+  const status = (file) => j.results.find((x) => x.file === file).status;
+  assert.equal(status('desktop-light-01.jpg'), 'same');
+  assert.equal(status('desktop-light-02.jpg'), 'changed');
+  assert.equal(status('desktop-light-03.jpg'), 'moved');
+  assert.equal(j.moves[0].first, 'desktop-light-02.jpg');
+});
+
+test('diff: a different browser version is noted and does not change the exit code', async () => {
+  const specs = { 'desktop-light-01.jpg': {}, 'mobile-light-01.jpg': {} };
+  const same = await diffProject('samebrowser', { from: specs, to: specs });
+  assert.equal(kernIn(same, 'diff', 'b', '--json').code, 0);
+  const dir = await diffProject('browsers', { from: specs, to: specs, browserFrom: '141.0.9', browserTo: '143.0.1' });
+  const r = kernIn(dir, 'diff', 'b', '--json');
+  assert.equal(r.code, 0);
+  const j = r.json();
+  assert.equal(j.browser.differs, true);
+  const html = fs.readFileSync(path.join(dir, j.report), 'utf8');
+  assert.match(html, /141\.0\.9/);
+  assert.match(html, /143\.0\.1/);
+});
+
+test('diff and check: bad labels and numbers are usage errors, before any work', async () => {
+  const dir = project('labels');
+  const bad = kernIn(dir, 'diff', 'A B');
+  assert.equal(bad.code, 2);
+  assert.match(bad.err, /is not a baseline name/);
+  const started = Date.now();
+  const check = kernIn(dir, 'check', '--baseline', '../x');
+  assert.equal(check.code, 2);
+  assert.match(check.err, /is not a baseline name/);
+  assert.ok(Date.now() - started < 5000);
+  assert.ok(!fs.existsSync(path.join(dir, 'dist')), 'the check failed before building');
+  assert.equal(kernIn(dir, 'diff', 'b', '--threshold', '300').code, 2);
+  assert.equal(kernIn(dir, 'diff', 'b', '--tolerance', 'abc').code, 2);
+});
+
+test('diff: no label lists the project\'s baselines with their picture counts', async () => {
+  const dir = await diffProject('listing', {
+    from: { 'desktop-light-01.jpg': {}, 'mobile-light-01.jpg': {}, 'scene-1-step-1-desktop.jpg': {} },
+    to: { 'desktop-light-01.jpg': {}, 'mobile-light-01.jpg': {}, 'scene-1-step-1-desktop.jpg': {} },
+  });
+  const j = kernIn(dir, 'diff', '--json');
+  assert.equal(j.code, 0);
+  const list = j.json();
+  assert.equal(list.page, 'listing');
+  assert.deepEqual(list.baselines.map((b) => [b.label, b.pictures]), [['b', 3]]);
+  const human = kernIn(dir, 'diff');
+  assert.equal(human.code, 0);
+  assert.match(human.out, /b\s+3 pictures/);
+});
+
+test('diff: an unknown baseline says which ones are saved', async () => {
+  const dir = await diffProject('unknown', {
+    from: { 'desktop-light-01.jpg': {} },
+    to: { 'desktop-light-01.jpg': {} },
+  });
+  const r = kernIn(dir, 'diff', 'nope');
+  assert.equal(r.code, 1);
+  assert.match(r.err, /has no baseline "nope"/);
+  assert.match(r.err, /Saved here: b/);
 });

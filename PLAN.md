@@ -179,7 +179,14 @@ project they work on.
    console errors and failed requests; horizontal overflow, naming the elements; margin notes overlapping each
    other or a wide figure; line length; contents links that point nowhere; images without alt or size; text under
    11 px; animations still running under reduced motion; axe (WCAG 2.0–2.2 A and AA); every Scene step button
-   clicked and screenshotted.
+   clicked and screenshotted. Then the **moment sweep** (since 0.2.0, "Moments and baselines" below): at 1440 and
+   390 light, every played figure with a clock is moved to each of its marks, and there the figure rules run
+   (`scene/fit`, `figure/spill`, `figure/wrap`, `layout/overflow`), axe's contrast check runs on the figure, and a
+   picture is taken (`scene-<k>-at-<mark>-…`). A purity probe seeks three marks again in reverse order and compares
+   the pictures (`clock/pure`); `clock/missing`, `clock/marks` and `clock/hydrate` say what a figure lacks.
+   `--no-moments` skips the sweep (not a full check); `--thorough` adds the moment rules in dark and at 1024 and
+   1800 px. Every check keeps the last one's pictures as the baseline `previous`; `--baseline <label>` saves them
+   by name, and `kern diff` compares two sets pixel by pixel.
 5. **budget**, sizes as sent (text gzipped): JS 200 KB, CSS 40 KB, HTML 80 KB, and 600 KB loaded before the reader
    scrolls, are errors. The whole page over 2 MB is a warning only. A project may set its own limits in `kern.json`
    (`"budget": { "js": 320 }`): a long, detailed page is allowed to be a heavy one, and cutting content to fit a
@@ -206,7 +213,9 @@ stills. `packages/kit/src/trace/Trace.tsx` + `trace.css`, a React island.
   same code path. Reduced motion rests the clock at step ends.
 - Connectors are measured from the laid-out lines and items. Wires to the same item share a lane.
 - The server render and the finished state are the same picture. `kern check` loads pages with `window.kernStill`
-  so whole-page screenshots are stills, then clicks each step number.
+  so whole-page screenshots are stills, then clicks each step number. Since 0.2.0 its init script also sets
+  `window.kernSeek`, under which every played figure puts its clock on its root (`el.kernClock`), so the check can
+  move it to any moment ("Moments and baselines").
 - Scene stays for messages between parts; Trace is for a sequence of actions by one actor.
 
 ### Effects studied from other figures (Dec 30)
@@ -293,6 +302,176 @@ only be added for an AI client that has no shell.
   check, shot and build use what it built instead of building beside it.
 - Not done: fonts for non-Latin scripts.
 
+### Moments and baselines (Jan 1, 2027)
+
+Planned, approved by the owner with all twelve of its decisions as recommended, and built for 0.2.0 on one branch
+(the plan travelled with the code and was folded into this section). Three parts: a seek contract for played
+figures, a check that visits their moments, and a pixel diff against saved pictures.
+
+**Why.** A long explainer page with nineteen figures, ten of them played with components of its own, was
+refactored with a harness built page-side on the same idea. Checking its played figures by playing them in real
+time took one builder 92 minutes; seeking reached 516 exact moments in 7 minutes. A full baseline of the page was
+2,643 pictures in under 5 minutes, and two runs on one machine differed in none of 715, not by one pixel. Mid-play
+it found faults the at-rest check had missed: text 3 px past a figure's edge, step labels wrapping at 1800 px, seven
+step tabs overflowing at 1024 px. Until then `kern check` saw a page's own played figures only at rest, and the
+kit's once per step, by clicking step buttons; the page also had seven separate play clocks and six looks for play
+controls.
+
+**The contract.**
+
+| Name | Where | What |
+|---|---|---|
+| `window.kernStill` | set by the CLI | Figures hydrate at rest, finished, and never start by themselves. |
+| `window.kernSeek` | set by the CLI's init script only | Everything `kernStill` does, and every played figure puts its clock on its root. |
+| `data-kern-clock="<name>"` | a played figure's root, rendered on the server | "This figure has a clock"; the value is its name, or empty. |
+| `el.kernClock` | on that root, under `kernSeek`, once hydrated | `{ version: 1, name, total, marks, now, seek(ms) }`; `seek` holds the figure at `ms`, paused, with no sound, rewind or autoplay, and resolves two frames after that moment has rendered. |
+
+Nothing in the address switches it on (the proving page used `?seek`, which anyone can type): only a script that
+runs before the page's own can set `kernSeek`, which is what Playwright's `addInitScript` is. A reader's page never
+runs the handle's code.
+
+- **Marks** are named moments in ms, `[a-z0-9]+(-[a-z0-9]+)*`, at most 40 characters, unique in their figure (they
+  become file names). `step-N` is the end of step N, what step button N shows; `step-N-<word>` is a moment inside
+  step N; `start` and `end` are reserved (`kern shot --seek` always takes them; the check visits them only when a
+  figure declares them). Any other name is the page's own. A good mark is a moment where the figure draws the most,
+  the widest or something different; a typical step has two or three.
+- **The kit's marks:** Trace `step-N-think`, `-type` (the longest line half typed), `-wire` (a connector half-way),
+  in the longer transcript with `versus`; Scene `step-N-send` (the packet half-way) and `-land` (the panel lit,
+  300 ms after landing); Sequence `step-N-type`, `-draw`, `-look-K`, `-iris` (per variant); Gates `step-N-hit` (the
+  deciding gate lighting); Cycle `step-N-send` (the marker half-way round); and `step-N` on all five. `catalog.json`
+  lists them per block (`marks`), and `kern catalog <block>` prints them.
+- **Time-purity:** during one page load, a played figure's picture at `t` depends only on `t`, its props, its
+  layout and choices the reader made outside the clock, never on how the clock got there. No timers, `Date.now()`,
+  per-frame counters or `Math.random()` in what is drawn; sound in cues, never in a render. CSS motion inside a figure
+  is decoration: at each moment the check finishes finite animations and transitions and pauses infinite ones at 0.
+- **Without a clock:** a page's figure with `[data-kern-play]` or `[data-kern-steps]` and no clock is checked at
+  rest and by its step buttons, as before, with the warning `clock/missing`. A clock that never hydrates is the
+  error `clock/hydrate` (fix: `client:visible`). No marks beyond `step-N` without step buttons, or over 60 marks:
+  `clock/marks`, a warning.
+
+**The kit hook.** `usePlayClock(options)` in `packages/kit/src/replay.tsx` is the clock every played figure
+shares. Options: `total`, `name`, `autoplay` (`'press'` by default, the kit's way; `'view'` plays once at 40 % in
+view), `initial` (the `t` before hydration and under stills; `total` by default, the finished picture), `stops`
+(step ends: they give `steps` and the `step-N` marks, each at its end − 1 and the last at `total`), `reducedPlay`
+(`'time'`, `'steps'` or `'end'`), `stopHold`, `speed`, `cues`, `onTick` (sound that follows spans, such as typing;
+never for drawing), `marks`, `onSeek`, `onStart` and `keys`. It returns `t`, the state (`playing`, `busy`,
+`finished`, `idle`, `ready`, `reduced`), `play`, `pause`, `toggle`, `replay`, `hold`, `steps`, the rewind (`rw`)
+and `rootProps` and `stageProps` to spread. It wraps `useRewind` and `useKeys`, which stay exported and unchanged.
+Its opening comment states the time-purity rule. What the proving page had besides (its play box, its controls, its
+live sentence) stayed out: they are components, not the contract.
+
+The five figures dropped their own clock, play state, frame loop and `kernStill` test (50–70 lines each) for the
+hook. Each keeps its own controls and reduced-motion mapping (`keys: false` and its own `useKeys`); Scene,
+Sequence, Gates and Cycle keep the still state of their step buttons, which a seek leaves (`onSeek`).
+
+- **Step ends against stills**, measured on a fixture of all five at 1440 with a 0-pixel threshold: Trace equal on
+  every step; Gates and Cycle equal once the progress line over the current step is gone at the step's last moment
+  (changed on the played side, where a reader can't see one frame of it). Still different: Scene's packet fades as
+  it lands while its still shows it resting on the link; Sequence's iris is closed at the end of a variant another
+  follows; at `total` the played Scene and Cycle mark the last log line done where the still shows it active.
+  **The lead's decision:** these stay as they are in 0.2.0. Making them equal would change what readers see while a
+  figure plays (a snap to the still at each step's end, or a restyled finished figure), a design change of its own.
+  The tests list them as known exceptions; the `step-N` marks are the moment just before the next step, so the
+  check sees the played end, which is what a reader sees.
+- **Nothing changed for readers, proven by pixels.** Nine pages in a pages folder, 788 pictures taken with the 0.1.7
+  kit. After the five figures moved onto `usePlayClock`: 0 changed (775 the same, 13 within tolerance, the same
+  noise two unchanged checks show: at most 0.015 % of a picture). After the moment sweep: still 0 changed and 0
+  missing (691 the same, 97 within tolerance, again at most 0.015 % of a picture: with partial raster off, below,
+  bytes differ more often while pixels don't), and 536 new pictures, every one a moment picture (`-at-`). No page
+  gained an error from the default sweep.
+
+**The CLI.** `packages/cli/src/moments.mjs` holds what `check` and `shot` share: the init script (`kernStill` and
+`kernSeek`, now used by every variant of the check), the figure list (outermost `[data-kern-steps]` or
+`[data-kern-clock]`, in page order, so `scene-<k>` numbers are unchanged on pages with only kit figures), waiting
+for a clock (10 s), reading a moment (`1200`, `1200ms`, `50%`, `start`, `end` or a mark; an unknown one lists the
+marks), settling a figure after a seek, and the rules at a moment. Per figure, in the variants that sweep: hydrate;
+the step clicks and step pictures exactly as before (a step's still and its played end differ on some figures, and
+both are worth seeing); the figure at rest (`seek(total)`); then each mark in time order: seek, the rules, contrast,
+and in desktop-light and mobile-light the picture; in desktop-light the purity probe.
+
+| Variant | Default | `--thorough` |
+|---|---|---|
+| desktop-light 1440, mobile-light 390 | steps and moments: rules, contrast, pictures | the same |
+| desktop-dark 1440 | at rest only | and moments: rules, contrast |
+| mobile-dark 390, reduced motion | at rest only | at rest only |
+| narrow-light 1024 × 1000, wide-light 1800 × 1100 | not run | at rest and moment rules; no slices, pictures or whole-page axe |
+
+- **The rules at a moment:** `scene/fit`; `figure/spill` (an element's visible box, cut by its clipping ancestors,
+  more than 1 px past the figure's left or right edge; hidden, closed, SVG and `opacity: 0` elements are skipped);
+  `figure/wrap` (a tag, a status, a step label or a `[data-kern-fit]` element broken onto more than one line);
+  `layout/overflow`. Two adjustments came from false errors on the repo's pages: `figure/wrap` counts the text's
+  line boxes, not the box's height (which counted fixed-size chips and lists), and it reports only what does not
+  already wrap at rest (a label wrapping at rest is the page's design), except a step button's label, reported
+  either way. `layout/spill` inside the figure was not built: the rules above covered every fault the proving page
+  found.
+- **Contrast at a moment** leaves out text the figure dims on purpose (an opacity under 1 on it or an ancestor in
+  the figure): the kit dims steps not reached yet or already done, and that text is checked at full strength at
+  rest. Without it the two example pages fail. **The owner confirmed this exemption (1 Jan 2027).**
+- **The purity probe:** after a figure's sweep, the check seeks again, in reverse order, to its first, middle and
+  last-but-one marks and compares the pictures byte for byte; a difference is the warning `clock/pure`. For the kit's
+  own figures the tests make it an error: every mark of all five, sought straight after a fresh load, equals the
+  sweep's picture.
+- **Partial raster off** (`--disable-partial-raster` in `chromium.mjs`): with it on, Chromium repaints only what
+  changed and rounds anti-aliased edges beside it differently (up to 11/255 on up to 20 pixels), so a mark reached
+  twice gave different bytes and the probe fired on the kit's Scene and Cycle. With it off, every mark of the five
+  figures is byte-equal forwards and backwards.
+- **Entrances are not played in stills** (found while building, Jan 1): a Scene's step still came out a pixel apart
+  between two checks of an unchanged page (the resting packet's right edge; 0.048 % of the picture, just under the
+  diff's tolerance), in about one check in three on a busy machine and in 5–10 % of fresh page loads. The layout was
+  identical every time; the packet's entrance animation fades it in, and whether that left it on a compositor layer
+  of its own was decided by timing at load, so its sub-pixel edge snapped one way or the other. Switching off GPU
+  raster made no difference, nor did cancelling the finished animation; `--disable-threaded-animation` made it
+  worse. Without the entrance it was the same picture in 60 of 60 loads. So the figures' one-shot entrances (those
+  that end on the element's own style: `kern-scene-in`, `kern-packet-row`, `kern-cycle-in`, `kern-gates-land`,
+  `kern-gates-hit`, `kern-seq-in`, `kern-trace-roll-in`, `kern-trace-tick`, `kern-trace-glow`) now play only under
+  `data-kern-motion`, which the page head sets for readers who welcome motion and never in `kern check`'s stills,
+  like the Enter effects. Readers see no change. After it, ten checks in a row of the same page gave byte-identical
+  pictures, whole-page slices included (they had shown "within tolerance" noise before, from the same cause).
+- Messages name the figure and the moment ("Scene (playable figure 2 on the page), at step-3-send (4150 ms) on the
+  phone"), and the fix gives the `kern shot … --seek` command that shows it.
+- **`kern shot --seek <mark | ms | 50% | all>`** is a step like `--click`, so `--seek step-2 --hover …` runs in
+  order; its form is checked before anything is built. The figure is `--at`'s element or its closest clock, or the
+  page's only one; `--seek all` writes one PNG per mark, `NN-<mark>.png`, into `.kern/shot/<figure>/`.
+- `--json` gains `moments: { figures, visited, ms }`; the human output adds "Moments: 24 visited in 1 played
+  figure(s) (6.1 s)."
+
+**The diff.** `kern check --baseline [label]` saves the check's JPEGs and a manifest (`baseline.json`: Kern, the
+kit's stamp, the browser, the platform, the variants, page heights, the figures and each picture's sha1) in
+`.kern/baselines/<label>/` (or `KERN_BASELINES/<page>/<label>/`). Every check first moves the last check's pictures
+to `previous` (a rename), so `kern diff previous` answers "what did my edit change" with no setup. `kern diff [label]
+[--to <label>]` compares the last check (or another baseline) with it and builds nothing: the same sha1 is the same
+picture; otherwise both are decoded (sharp, through Astro, as `slim.mjs` loads it) and a pixel differs when a
+channel differs by more than 16/255, a picture changes when more than 0.05 % of its pixels do, and a size change or
+a missing picture always counts. Slices after a page height change are grouped as one "moved" entry. A different
+browser version is named at the top of the report. It writes `.kern/diff/<label>/index.html`, a before | after |
+diff PNG per change (agents open images, not HTML) and `diff.json`, and exits 1 on any change, so it can gate a
+release. `check --all` and `diff --all <label>` run over the pages folder; the second writes one overview in the
+gallery's layout. A separate `check --against` was rejected: it would make `check`'s exit code mean two things.
+
+**What it costs** (measured Jan 1, 2027 on one Mac, wall time of a sequential `./kern check`):
+
+| Page | `--no-moments` | default | `--thorough` | marks visited (default / thorough) |
+|---|---|---|---|---|
+| `cache-explainer` (one Scene, 12 marks) | 15.0 s | 21.2 s (+6.2) | 29.5 s (+14.5) | 24 / 60 |
+| `trace-effects` (three Traces, a Scene, a Sequence, 59 marks) | 41.0 s | 75.8 s (+34.8) | 108.3 s (+67.3) | 118 / 295 |
+| five-figure test fixture (33 marks) | 19.6 s | 39.0 s (+19.4) | 57.8 s (+38.2) | 66 / 165 |
+
+On the nine pages in the pages folder (measured while other work shared the machine, so a little high): from 0 s
+on pages without played figures, through 6 s to 35 s on most, to about 51 s on the heaviest, a page with seven
+played kit figures and 87 marks (174 moments at two widths; 60 s → 111 s). About 0.29 s per moment. **Decision:**
+the sweep stays on by default, and the check stays sequential: no page adds more than the 60 s that would have
+called for parallel browser contexts. They are the next step if pages grow heavier (§8).
+
+**What `--thorough` found** in the kit's Scene at 1024 px, on both example pages: panel text wider than its panel
+(`cache-control: 60 s`, `Receiving`), code lines wider than their code panel, a status running into a panel's
+title, and step labels wrapping (as they do at rest at that width). The default check passes on both pages. These are faults in the kit,
+still to fix (§8); nothing in this work changed the kit's layout.
+
+**Not in this work:** promoting the proving page's time helpers and other components (a figure frame for page
+figures is in §8, for when a second page needs one); `kern custom` following imports; figures' switch and tap
+states, which `kern shot --click` covers by hand; a video of a play (moments replace watching; one real-time look
+at the end stays a human's job); WebKit in `kern check`.
+
 ## 7a. Kern as an installed tool (Dec 31)
 
 Goal: someone installs Kern with Homebrew, makes a folder, runs `kern init`, and their agent writes a page there.
@@ -361,6 +540,10 @@ in `pages/` are projects too and must keep passing.
 - More Scene shapes (branches, loops), CodeSteps, a line chart.
 - The serif themes, once the kit is steadier.
 - Homebrew on Linux, and a way to install without Homebrew.
+- Fix what `kern check --thorough` finds in the kit Scene at 1024 px ("Moments and baselines").
+- A figure frame for page figures (the controls a page's clock needs), when a second page needs it.
+- Parallel browser contexts for the moment sweep, if pages grow heavier: today no page adds more than the 60 s
+  that would call for them.
 
 ## 9. Open questions
 

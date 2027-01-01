@@ -12,14 +12,22 @@ output consistent. See PLAN.md for the design.
 
 ## Releasing
 
-1. Bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), write the version's release
-   notes in `CHANGELOG.md`, run both test suites, commit.
-2. Push `main`, then push the tag `vX.Y.Z`.
-3. GitHub Actions (`.github/workflows/release.yml`) waits for the tests of that commit (`test.yml`'s run from the
-   push to `main`; it runs them itself only when there is none), packs, proves the tarball by installing it into an empty
-   prefix, makes the GitHub release and updates `Formula/kern.rb` in zeyrie/homebrew-tap (secret `TAP_TOKEN`,
-   expires Dec 31, 2027; without it the formula is printed in the log to copy by hand). `test.yml` runs both suites
-   on every push.
+Nothing goes to `main` directly (the owner's rule, Jan 1, 2027): every change, a release included, reaches it
+through a pull request the owner merges.
+
+1. **A feature branch** (in a worktree when other work shares the checkout).
+2. **In the branch:** bump the version in `package.json` and `npm-shrinkwrap.json` (both places in it), write the
+   version's section in `CHANGELOG.md`, and run both test suites. Before a change to the kit, also prove what it
+   does to existing pages: `kern check --all --baseline before` with the released Kern, then `./kern check --all`
+   and `./kern diff --all before` with the branch; put the counts (same, changed, missing, new) in the pull request,
+   with a triptych of each intended change.
+3. **A pull request to zeyrie/kern,** pushed and opened only when the owner says so. The owner reviews and merges.
+   The merge is the push to `main`, and `test.yml` runs both suites for it.
+4. **The tag.** The owner pushes `vX.Y.Z` on the merge commit, or tells an agent to. GitHub Actions
+   (`.github/workflows/release.yml`) does the rest: it waits for `test.yml`'s run of that commit (it runs the tests
+   itself only when there is none), packs, proves the tarball by installing it into an empty prefix, makes the
+   GitHub release and updates `Formula/kern.rb` in zeyrie/homebrew-tap (secret `TAP_TOKEN`, expires Dec 31, 2027;
+   without it the formula is printed in the log to copy by hand).
 
 **Every release has release notes** (the user asked for this on Jan 1, 2027; it holds from 0.1.7 on). They are
 the version's section in `CHANGELOG.md` (`## X.Y.Z`, newest first), and the release job uses that section as the
@@ -28,9 +36,10 @@ the section as each change is made, not at release time. Write for people who us
 pages: what changed, what it looks like or does now, and anything a page must change; no commit lists.
 
 When a release job fails: if no GitHub release exists for the tag yet (it failed before "Release"), nothing was
-published, so fix it, move the same tag to the fixed commit and push it again (`git tag -f vX.Y.Z`, `git push -f
-origin vX.Y.Z`). Once a release exists, its tarball is public and the formula pins its checksum: never move that
-tag; fix forward as the next patch version, or rerun only the failed step.
+published. The fix goes through a pull request like any change; then the same tag is moved to the fixed merge
+commit and pushed again (`git tag -f vX.Y.Z`, `git push -f origin vX.Y.Z`), which is the owner's act (or an agent's
+the owner tells to). Once a release exists, its tarball is public and the formula pins its checksum: never move
+that tag; fix forward as the next patch version, through a pull request, or rerun only the failed step.
 
 Ask before pushing: a push here is a publication.
 
@@ -54,10 +63,17 @@ on a folder given as the argument.
   Chromium, Edge or Brave; `KERN_BROWSERS=<folder>` points at browsers already downloaded.
 - `./kern check [dir]` — tokens, lint, build, browser checks and size budget. Exits 1 on errors and writes
   screenshots to the project's `.kern/shots/`; look at them. Without a browser it warns and says "NOT A FULL
-  CHECK". `--kit` also lints the kit, `--json` for scripts.
+  CHECK". It visits every played figure's marks at 1440 and 390 light (the moment sweep, `packages/cli/src/moments.mjs`);
+  `--no-moments` skips that (not a full check), `--thorough` adds dark, 1024 and 1800 px. `--baseline [label]`
+  saves its pictures as a baseline (the last check's are always kept as `previous`), `--all` checks every page in
+  the pages folder. `--kit` also lints the kit, `--json` for scripts.
+- `./kern diff [dir] [label] [--to <label>] [--all]` — compare the last check's pictures with a baseline (or two
+  baselines), pixel by pixel (`packages/cli/src/diff.mjs`): a report and a before | after | diff PNG per change in
+  `.kern/diff/<label>/`; exits 1 if any picture changed beyond tolerance. Without a label, it lists the baselines.
 - `./kern shot [dir] --at <selector> [--play] [--click <sel>] [--hover <sel>] [--press <key>] [--type "<sel>=text"]
-  [--wait <ms>] [--phone] [--dark]` — one screenshot of one thing in one state, in `.kern/shot/`. Steps run in the
-  order written. `--no-build` uses the built page as it is.
+  [--wait <ms>] [--seek <mark | ms | 50% | all>] [--phone] [--dark]` — one screenshot of one thing in one state, in
+  `.kern/shot/`. Steps run in the order written. `--seek` holds a played figure at a moment; `--seek all` writes one
+  picture per mark. `--no-build` uses the built page as it is.
 - `./kern build [dir]` — the deliverable, `dist/`: static, relative addresses, fonts cut to the page's characters
   and PNGs repacked (`packages/cli/src/slim.mjs`).
 - `./kern serve [dir]` — build, then serve `dist/` until Ctrl-C, rebuilding and reloading on every save (from a
@@ -67,8 +83,8 @@ on a folder given as the argument.
   `./kern custom --all` does it for every page in the pages folder, the components several pages share first.
 - `./kern gallery [--open]` — one overview of the pages in the pages folder (`packages/cli/src/gallery.mjs`), from
   each page's last build and check; written to the cache folder.
-- `npx pnpm test` — CLI, project and lint tests (10 s). `npx pnpm test:pages` — end to end: starts projects in
-  temporary folders outside this repository, builds and checks them in a browser (about 3 min). Run both after
+- `npx pnpm test` — CLI, project and lint tests (about 11 s). `npx pnpm test:pages` — end to end: starts projects in
+  temporary folders outside this repository, builds and checks them in a browser (about 9 min). Run both after
   changing the CLI, kit, starter or skill.
 - `node scripts/release.mjs` — the release tarball and its formula, tested by installing it into an empty prefix.
 
@@ -79,6 +95,8 @@ on a folder given as the argument.
   Pages are free to design: they may add their own components, styles and animations in their `src/`. Token
   variables are still the easy way to follow the theme and dark mode, so literals in a page are warnings, not errors.
 - Every animation has a static `prefers-reduced-motion` end state.
+- Every played figure in the kit is built on `usePlayClock` (`packages/kit/src/replay.tsx`) and names its marks;
+  its picture depends only on its clock (tests check it).
 - Values come from `tokens/` (foundation + theme seeds). Run `node tokens/build.mjs` after changing them; it writes
   `tokens/dist/` and fails on contrast problems. Never edit `tokens/dist/` by hand.
 - Kit CSS (`packages/kit/src/styles/kit.css`, `scene/scene.css`) uses token variables only. Blocks are `.astro`

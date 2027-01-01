@@ -62,8 +62,9 @@ finished page is the `dist/` folder: static files that can be uploaded to any ho
 | `kern init [dir]` | Start a project. In an existing one, refresh its skill to the installed Kern's. |
 | `kern gallery --open` | One overview of the pages in the pages folder, each with its cover, linked to the built page. |
 | `kern pages [folder]` | Keep every page in one folder: `kern init <name>` then makes pages there, and commands find them by name from anywhere (`kern serve <name>`). Without an argument, list them. |
-| `kern check` | Lint, build, look at the page in a browser on desktop and phone, in light and dark; weigh it. |
-| `kern shot --at <selector> …` | One screenshot of one state: a hover, a click, a figure mid-play. |
+| `kern check` | Lint, build, look at the page in a browser on desktop and phone, in light and dark, and every played figure at the moments it names; weigh it. `--all` checks every page in the pages folder; `--baseline <name>` saves its pictures for `kern diff`. |
+| `kern diff [name]` | Compare the last check's pictures with a saved set, pixel by pixel: a report and a before \| after \| diff picture per change. `kern diff previous` shows what the last edit changed. |
+| `kern shot --at <selector> …` | One screenshot of one state: a hover, a click, a figure mid-play. `--seek <mark \| ms \| 50% \| all>` holds a played figure at a moment. |
 | `kern serve` | Serve the built page and reload it on every save. |
 | `kern build` | Write the page to `dist/`. |
 | `kern catalog [block]` | The blocks, or one block's props and an example. |

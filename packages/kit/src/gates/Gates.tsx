@@ -14,11 +14,11 @@
 // take no time. Pressed step by step, with reduced motion, and before any JavaScript has
 // loaded, every case is a complete still. With sound on in the page bar, a risk fires with
 // `fail`, a fit passes with `pass`, and each verdict lands.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Minus, Pause, Play, RotateCcw, TriangleAlert, X } from 'lucide-react';
-import { play, unlock, type Cue } from '../sound.ts';
+import type { Cue } from '../sound.ts';
 import type { Tone } from '../scene/Scene.tsx';
-import { useKeys, useRewind } from '../replay.tsx';
+import { still as atRest, useKeys, usePlayClock } from '../replay.tsx';
 import './gates.css';
 
 export interface GatesProps {
@@ -94,18 +94,6 @@ export default function Gates({ title, groups, cases, initialCase = 0, dwell = 5
 
   // A still (one case, complete) or a moment on the timeline.
   const [still, setStill] = useState<number | null>(clamp(initialCase, 0, last));
-  const [clock, setClock] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  // Waiting to be played for the first time, under the large play button.
-  const [idle, setIdle] = useState(false);
-  const [reduced, setReduced] = useState(false);
-  const now = useRef(0);
-  const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const seek = (value: number) => {
-    now.current = value;
-    setClock(value);
-  };
 
   // Each group's bars, when they start, and when its count and the verdict appear.
   const plan = useMemo(() => {
@@ -158,37 +146,37 @@ export default function Gates({ title, groups, cases, initialCase = 0, dwell = 5
     return out;
   }, [plan, cases, dwell, total]);
 
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(query.matches);
-    // `kern check` asks for stills, so its screenshots show the figure's still.
-    // A reader who can play it finds it at the start, nothing having happened yet.
-    if (!query.matches && !(window as { kernStill?: boolean }).kernStill) {
+  const stops = useMemo(() => cases.map((_, i) => (i + 1) * dwell), [cases, dwell]);
+  // The moments worth checking: the first gate that decides the case lighting up.
+  const marks = useMemo(() => {
+    const out: Record<string, number> = {};
+    cases.forEach((_, ci) => {
+      const hits = plan.groups.flatMap((g) => g.gates.map((gate) => gate.lit[ci])).filter((g) => g.outcome === 'fires' || g.outcome === 'short').map((g) => g.at);
+      if (hits.length) out[`step-${ci + 1}-hit`] = ci * dwell + Math.min(...hits);
+    });
+    return out;
+  }, [plan, cases, dwell]);
+
+  // The clock starts at 0 and stays there until played: before that the figure shows its still.
+  const play = usePlayClock({
+    total,
+    initial: 0,
+    stops,
+    cues,
+    marks,
+    keys: false,
+    onSeek: (ms) => {
       setStill(null);
-      setIdle(true);
-    }
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
+      play.hold(ms);
+    },
+  });
+  const { t: clock, playing, idle, reduced, now, rw } = play;
 
   useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let before = performance.now();
-    const tick = (time: number) => {
-      const from = now.current;
-      // The first frame's time can be a little before `before`.
-      const to = Math.min(total, from + clamp(time - before, 0, 64));
-      before = time;
-      for (const c of cues) if (c.at > from && c.at <= to) play(c.cue);
-      seek(to);
-      if (to >= total) return setPlaying(false);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, total, cues]);
+    // `kern check` asks for stills, so its screenshots show the figure's still.
+    // A reader who can play it finds it at the start, nothing having happened yet.
+    if (!atRest()) setStill(null);
+  }, []);
 
   const moving = still === null;
   const index = moving ? Math.min(last, Math.floor(clock / dwell)) : still;
@@ -202,45 +190,34 @@ export default function Gates({ title, groups, cases, initialCase = 0, dwell = 5
 
   // Pressing a control is also what lets the browser start sound.
   const start = (from: number) => {
-    unlock();
-    seek(from);
     setStill(null);
-    setIdle(false);
-    setPlaying(true);
+    play.play(from);
   };
-  // A replay un-plays the figure first: its clock runs back under a band of distortion.
-  const rw = useRewind(stage, now, total, seek, () => setPlaying(true));
   const replay = () => {
-    if (idle || reduced) return start(0);
-    unlock();
-    setPlaying(false);
-    // From a still, rewind from the end of that step.
     if (still !== null) {
-      seek((still + 1) * dwell);
       setStill(null);
+      // From a still, rewind from the end of that case.
+      if (!idle && !reduced) play.hold((still + 1) * dwell);
     }
-    if (now.current <= 0) return start(0);
-    rw.begin();
+    play.replay();
   };
   const toggle = () => {
     if (rw.rewinding) return;
-    if (playing) return setPlaying(false);
+    if (playing) return play.pause();
     if (finished && !idle) return replay();
     // Paused part-way: carry on. From a still: play from that case; from the end or before the first play: from the start.
     if (moving && !finished) return start(now.current);
     start(idle || finished ? 0 : index * dwell);
   };
   const go = (i: number) => {
-    setPlaying(false);
-    rw.cancel();
-    setIdle(false);
+    play.hold();
     setStill(i);
   };
 
-  useKeys(root, toggle, replay);
+  useKeys(play.rootProps.ref, toggle, replay);
 
   return (
-    <div className="kern-gates" ref={root} data-kern-rewind={rw.rewinding || undefined} data-kern-steps data-kern-sound data-idle={idle || undefined} data-flowing={flowing || undefined}>
+    <div className="kern-gates" {...play.rootProps} data-kern-steps data-kern-sound data-flowing={flowing || undefined}>
       <div className="kern-gates-head">
         <p className="kern-tag">{title}</p>
         <button type="button" className="kern-tag kern-gates-play" onClick={toggle} data-kern-play data-kern-tip="Space · R to replay" data-kern-tip-end>
@@ -249,7 +226,7 @@ export default function Gates({ title, groups, cases, initialCase = 0, dwell = 5
         </button>
       </div>
 
-      <div className="kern-gates-stage" ref={stage} style={rw.style}>
+      <div className="kern-gates-stage" {...play.stageProps}>
         {/* Every brief keeps its line, so the gates never move when the case changes. */}
         <p className="kern-gates-brief">
           {cases.map((c, i) => (
@@ -336,9 +313,10 @@ export default function Gates({ title, groups, cases, initialCase = 0, dwell = 5
         )}
       </div>
 
+      {/* The progress line over the current step is gone at the step's last moment, so a played step ends on its still. */}
       <ol className="kern-gates-steps">
         {cases.map((c, i) => (
-          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished ? ({ '--kern-progress': local / dwell } as React.CSSProperties) : undefined}>
+          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished && local < dwell - 1 ? ({ '--kern-progress': local / dwell } as React.CSSProperties) : undefined}>
             <button type="button" onClick={() => go(i)} data-kern-step aria-current={i === index ? 'step' : undefined}>
               <span className="kern-gates-step-no">{i + 1}</span>
               <span className="kern-tag">{c.label}</span>

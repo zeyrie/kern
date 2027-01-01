@@ -80,6 +80,11 @@ The skill has the detail. The shape of it:
    page; a page nobody has looked at is not done.
 5. Repeat 3 and 4 until the check passes as a full check and the page reads well.
 
+Two commands help along the way. `kern shot --at '<selector>' --seek <mark>` photographs a played figure paused at
+a moment (a mark name such as `step-2-send`, a time in ms, a share like `50%`, or `all`). `kern diff previous`
+compares the last check's pictures with the check before it and writes a before | after | diff picture of each
+change: after an edit that touches several parts of the page, it shows whether only the parts you meant changed.
+
 For the user to watch while you work (you can keep running `kern check` and `kern shot` meanwhile), tell them to run `kern serve` in the project folder: it prints an address
 and reloads the page on every save.
 

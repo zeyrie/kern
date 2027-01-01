@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { loadSharp } from './images.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -91,13 +92,8 @@ export async function slim(dist, { cache, from } = {}) {
 
   const png = files.filter((f) => f.endsWith('.png'));
   if (png.length) {
-    let sharp;
-    try {
-      // The image library comes with Astro, in the page's own packages.
-      sharp = createRequire(path.join(fs.realpathSync(path.join(from ?? dist, 'node_modules', 'astro')), 'package.json'))('sharp');
-    } catch {
-      // No image library with this page: its images stay as built.
-    }
+    // The image library comes with Astro, in the page's own packages; without it, images stay as built.
+    const sharp = loadSharp(path.join(from ?? dist, 'node_modules'));
     if (sharp) for (const file of png) {
       const was = fs.readFileSync(file);
       const now = await sharp(was, { animated: true }).png({ compressionLevel: 9, effort: 10, palette: false }).toBuffer().catch(() => was);
