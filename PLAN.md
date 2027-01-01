@@ -91,8 +91,8 @@ two serif themes were made first and set aside while the kit is still changing f
 Relay (Dec 29, 2026) brought two things to the system:
 
 - **A signal.** A theme may name a second accent (`color.signal`). The accent is for reading (links, the contents
-  marker, focus, keywords); the signal is for what is happening in a figure (a verdict, the step being played, a
-  packet on a link). The kit applies it in one rule: inside `.kern-figure` and `.kern-trace` the accent variables
+  marker, focus, keywords); the signal is for what is happening in a figure (a verdict, the step being played).
+  A Scene's links are neutral and its packet is the primary ink, tinted only by a link's `tone` (0.2.3). The kit applies it in one rule: inside `.kern-figure` and `.kern-trace` the accent variables
   take the signal's values. A theme without a signal has the two the same, so nothing else changes.
 - **Fonts per theme.** Each theme's typefaces are in `packages/kit/src/fonts/<theme>.css`, so a page loads only its
   own theme's faces. A new theme needs its seed in `tokens/themes/`, its faces in `fontStacks` (foundation.json),
