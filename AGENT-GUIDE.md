@@ -42,6 +42,10 @@ mkdir <name> && cd <name>
 kern init --format <explainer|report|guide|essay> --title "<the page's title>"
 ```
 
+If `kern pages` shows a pages folder, the user keeps their pages in one place: skip the `mkdir` and run
+`kern init <name> --format … --title "…"` from anywhere. It makes the project in that folder and prints where;
+work there. Later, any command finds it by name from any folder (`kern check <name>`).
+
 Choose the format from what the user wants: `explainer` for how something works (with figures that play),
 `report` for findings and numbers, `guide` for steps to follow, `essay` for an argument in prose. If you cannot
 tell, ask.

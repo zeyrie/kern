@@ -44,6 +44,16 @@ Start a project: a starter page, and the skill and instructions agents read. For
 explainer, report, guide. In a folder that is already a project, refresh the skill and
 instructions to the installed Kern's; the page is left alone.
 .TP
+.BR pages " [\fIfolder\fR | " \-\-unset ]
+Set the pages folder, where the user keeps their pages. With one set,
+.B kern init
+.I name
+makes the new page in it (a path such as ./name or . is still taken as written), and every command that takes
+.I dir
+also takes the name of a page in it, from any folder. Without an argument, show the folder and list its pages.
+.B \-\-unset
+removes the setting. It is kept in ~/.config/kern/config.json.
+.TP
 .BR check " [\fIdir\fR] [" \-\-draft "] [" \-\-no\-browser "] [" \-\-no\-shots ]
 Lint, build, look at the page in a browser on desktop and phone, in light and dark, and weigh it.
 Screenshots go to
@@ -128,6 +138,10 @@ Path of the browser to use.
 .TP
 .B KERN_BROWSERS
 Folder of browsers downloaded for Kern.
+.TP
+.B KERN_PAGES
+The pages folder for this command or session, over the one set with
+.BR "kern pages" .
 .TP
 .B KERN_CACHE
 Where Kern keeps its own browser and cut fonts.

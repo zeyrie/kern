@@ -43,6 +43,38 @@ export class KernError extends Error {
 /** The file that marks a folder as a Kern project. */
 export const MARK = 'kern.json';
 
+/** The user's own settings for Kern (not a project's): for now, where their pages live. */
+export const configFile = () => process.env.KERN_CONFIG ?? path.join(process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'), 'kern', 'config.json');
+export function config() {
+  try {
+    return JSON.parse(fs.readFileSync(configFile(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The pages folder, when the user has set one (`kern pages <dir>`, or KERN_PAGES for one command):
+ * new pages are made in it by name, and a page in it can be named from any folder. Null when unset.
+ */
+export function pagesHome() {
+  const dir = process.env.KERN_PAGES || config().pages;
+  return dir ? path.resolve(dir) : null;
+}
+
+/** A name, as opposed to a path: "dns-notes", not "./dns-notes", "a/b", "." or "~/x". */
+export const isName = (given) => !!given && !/[\\/]/.test(given) && !given.startsWith('.') && !given.startsWith('~');
+
+/** The projects in the pages folder, by name. */
+export function pagesIn(home = pagesHome()) {
+  if (!home || !fs.existsSync(home)) return [];
+  return fs
+    .readdirSync(home, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(home, entry.name, MARK)))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /** The project a folder is in: the folder itself or the nearest one above it with a kern.json. Null when none. */
 export function findProject(from = process.cwd()) {
   for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
@@ -52,11 +84,26 @@ export function findProject(from = process.cwd()) {
 }
 
 /** The project to work on: the folder given, or the one the command is run in. A KernError when there is none. */
-export function projectDir(given) {
+/** The folder a command was given: a path, or a name that is not a folder here and is a page in the pages folder. */
+export function givenDir(given) {
   const from = path.resolve(given ?? '.');
-  if (given && !fs.existsSync(from)) throw new KernError(`There is no folder "${given}".`, 'Give the path of a Kern project, or run the command inside one.');
+  const home = pagesHome();
+  return given && !fs.existsSync(from) && home && isName(given) && fs.existsSync(path.join(home, given)) ? path.join(home, given) : from;
+}
+
+export function projectDir(given) {
+  const from = givenDir(given);
+  const home = pagesHome();
+  if (given && !fs.existsSync(from)) {
+    const known = pagesIn(home);
+    throw new KernError(`There is no folder "${given}"${home && isName(given) ? ` here or in your pages folder (${show(home)})` : ''}.`, known.length ? `Pages in ${show(home)}: ${known.join(', ')}. Or give the path of a Kern project, or run the command inside one.` : 'Give the path of a Kern project, or run the command inside one.');
+  }
   const dir = findProject(from);
   if (dir) return dir;
+  if (!given && home) {
+    const known = pagesIn(home);
+    throw new KernError('This folder is not a Kern project.', known.length ? `Name a page in your pages folder (${show(home)}): ${known.join(', ')}. Or start one with: kern init <name>` : `Start a page in your pages folder (${show(home)}) with: kern init <name>`);
+  }
   // A page from before projects: it can be turned into one.
   if (fs.existsSync(path.join(from, 'src', 'pages', '[...lang].astro'))) throw new KernError(`${show(from)} is a page from Kern's workshop, not a project yet.`, `Turn it into one with: kern migrate${given ? ` ${given}` : ''}`);
   throw new KernError(`${given ? show(from) : 'This folder'} is not a Kern project (no ${MARK} here or above).`, `Start one with: kern init${given ? ` ${given}` : ''}`);

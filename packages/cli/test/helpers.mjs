@@ -8,9 +8,15 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** The example project that ships in the repository. */
 export const example = path.join(root, 'pages', 'cache-explainer');
 
+// The tests run without the user's own settings: no pages folder unless a test sets one.
+const none = path.join(os.tmpdir(), 'kern-test-no-config.json');
+process.env.KERN_CONFIG = none;
+process.env.KERN_PAGES = '';
 /** Run the CLI as a user would, in a folder. */
-export const kernIn = (cwd, ...args) => {
-  const r = spawnSync('node', [path.join(root, 'kern'), ...args], { cwd, encoding: 'utf8' });
+export const kernIn = (cwd, ...args) => kernWith({}, cwd, ...args);
+/** The same, with environment variables set (KERN_CONFIG, KERN_PAGES). */
+export const kernWith = (env, cwd, ...args) => {
+  const r = spawnSync('node', [path.join(root, 'kern'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, KERN_CONFIG: none, KERN_PAGES: '', ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr, json: () => JSON.parse(r.stdout) };
 };
 /** Run the CLI in the repository, which is not a project. */

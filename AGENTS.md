@@ -31,6 +31,9 @@ on a folder given as the argument.
 - `./kern init [dir] [--format <essay|explainer|report|guide>] [--title "…"]` — start a project: `kern.json`,
   `src/content.mdx`, and what agents read (`AGENTS.md`, `CLAUDE.md`, the skill in `.agents/skills/kern` and
   `.claude/skills/kern`). In a project, it refreshes those to this Kern's.
+- `./kern pages [folder | --unset]` — the user's pages folder (kept in `~/.config/kern/config.json`; `KERN_PAGES`
+  overrides it). With one set, `kern init <name>` makes the page there and `[dir]` in any command may be the name
+  of a page in it; a path (`./x`, `.`) is still taken as written. The tests run without it (`helpers.mjs`).
 - `./kern migrate [dir]` — turn a page made on `master` (own `package.json`, route in `src/pages`) into a project.
 - `./kern doctor [dir]` — what works here and what unblocks the rest: Node, the build, a browser, the project, its
   copy of the kit, its skill.

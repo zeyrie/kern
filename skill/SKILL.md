@@ -13,7 +13,9 @@ best, not the one that is easiest to assemble.
 
 A Kern project is one page in a folder of its own, marked by `kern.json`. The paths in this skill are relative to
 that folder, and `kern` commands run in it work on that page. To make another page, start another project in a
-folder of its own: `kern init <folder>`. Each command takes `--json` if you want to parse the result.
+folder of its own: `kern init <folder>`. If the user keeps their pages in one place (`kern pages` shows the pages
+folder, when one is set), `kern init <name>` makes the new page there, and a page in it can be named from any
+folder: `kern check <name>`, `kern serve <name>`. Each command takes `--json` if you want to parse the result.
 
 ```
 kern.json          marks the project: its theme and format

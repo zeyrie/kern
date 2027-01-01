@@ -8,11 +8,15 @@ import { readError } from './error-page.mjs';
 const HELP = `kern — a designed, interactive web page from your content
 
   A project is one page in a folder of its own. Commands work on the project they are run in,
-  or on the folder given as [dir].
+  or on the folder given as [dir]. With a pages folder set (kern pages), [dir] can also be the
+  name of a page in it, from any folder.
 
   kern init [dir] [--format <f>] [--title "…"]     start a project in this folder (or dir, made if missing): the
                                                    starter page, and the skill and instructions agents read.
                                                    In a folder that already is one: refresh those to this Kern's
+  kern pages [folder | --unset]                    the pages folder: set it, and kern init <name> makes new pages
+                                                   in it and any command finds them by name (kern serve <name>).
+                                                   Without an argument: show it and the pages in it
   kern check [dir] [--no-browser] [--no-shots]     lint, build, look at the page in a browser, weigh it
                                                    (--draft allows leftover starter text)
   kern shot [dir] [--at <selector>] [steps]        one screenshot of one thing in one state, for what check does
@@ -59,6 +63,7 @@ const { values: flags, positionals, tokens } = parseArgs({
     draft: { type: 'boolean' },
     background: { type: 'boolean' },
     stop: { type: 'boolean' },
+    unset: { type: 'boolean' },
     port: { type: 'string' },
     version: { type: 'boolean', short: 'v' },
     at: { type: 'string' },
@@ -170,6 +175,17 @@ try {
         ? [`Started a Kern project in ${r.dir} (${r.theme} theme, ${r.format} format).`, `Wrote: ${r.wrote.join(', ')}`, `Edit: ${r.edit.join(', ')}`, `Then: ${r.next.join('  ·  ')}`, 'Open the folder in your agent (OpenCode, Claude Code, Codex, Cursor): it finds the skill there.'].join('\n')
         : `${r.dir} is already a Kern project. ${r.wrote.length ? `Brought up to date: ${r.wrote.join(', ')}.` : 'Its skill and instructions are this Kern\'s already.'}`,
     );
+  } else if (command === 'pages') {
+    out(kern.pages(arg, { unset: !!flags.unset }), (r) => {
+      if (r.unset) return 'The pages folder is unset: pages are made where you run kern init.';
+      if (!r.home) return 'No pages folder is set: pages are made where you run kern init.\nTo keep every page in one place: kern pages <folder>';
+      const width = Math.max(0, ...r.pages.map((p) => p.name.length));
+      return [
+        `${r.set ? 'The pages folder is now' : 'Pages folder:'} ${r.home}${r.fromEnv ? ' (from KERN_PAGES)' : ''}`,
+        ...(r.pages.length ? ['', ...r.pages.map((p) => `  ${p.name.padEnd(width)}  ${p.format.padEnd(9)}  ${p.title}`), ''] : ['It has no pages yet.']),
+        'New page: kern init <name>  ·  Work on one from any folder: kern serve <name>, kern check <name>',
+      ].join('\n');
+    });
   } else if (command === 'migrate') {
     out(kern.migrate(arg), (r) => [`${r.dir} is a Kern project now.`, `Removed: ${r.removed.join(', ') || 'nothing'}`, `Wrote: ${r.wrote.join(', ')}`, ...r.notes.map((n) => `Note: ${n}`), `Then: ${r.next.join('  ·  ')}`].join('\n'));
   } else if (command === 'doctor') {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { cleanup, folder, kern, kernIn, project, root } from './helpers.mjs';
+import { cleanup, folder, kern, kernIn, kernWith, project, root } from './helpers.mjs';
 
 after(cleanup);
 
@@ -102,6 +102,66 @@ test('init refuses a bad format, a folder inside a project, and a folder that ha
     assert.match(r.err, fix);
   }
   assert.equal(fs.readFileSync(path.join(loose, 'src/content.mdx'), 'utf8'), 'theirs');
+});
+
+test('a pages folder: init by name makes pages in it, commands find them by name from any folder, paths stay literal', () => {
+  const home = folder('home');
+  const work = folder('work');
+  const env = { KERN_CONFIG: path.join(folder('settings'), 'config.json') };
+  const run = (cwd, ...args) => kernWith(env, cwd, ...args);
+
+  assert.match(run(work, 'pages').out, /No pages folder is set/);
+  const set = run(work, 'pages', home, '--json').json();
+  assert.equal(set.set, true);
+  assert.equal(JSON.parse(fs.readFileSync(env.KERN_CONFIG, 'utf8')).pages, fs.realpathSync(home), 'kept in the user\'s settings, not in a project');
+
+  // A name goes to the pages folder; a path is taken as written.
+  assert.equal(run(work, 'init', 'dns-notes', '--title', 'DNS notes').code, 0);
+  assert.ok(fs.existsSync(path.join(home, 'dns-notes', 'kern.json')));
+  assert.ok(!fs.existsSync(path.join(work, 'dns-notes')));
+  assert.equal(run(work, 'init', './local').code, 0);
+  assert.ok(fs.existsSync(path.join(work, 'local', 'kern.json')));
+  assert.ok(!fs.existsSync(path.join(home, 'local')));
+
+  // No name outside a project: stop, rather than start a page where nobody will look for it.
+  const bare = run(work, 'init');
+  assert.equal(bare.code, 1);
+  assert.match(bare.err, /needs a name/);
+  assert.match(bare.err, /kern init \./);
+  assert.ok(!fs.existsSync(path.join(work, 'kern.json')));
+  // Inside a project it still refreshes that project; "." still starts one here.
+  assert.match(run(path.join(home, 'dns-notes'), 'init').out, /already a Kern project/);
+  assert.equal(run(folder('here'), 'init', '.').code, 0);
+  // The same name again is that page, not a second one.
+  assert.match(run(work, 'init', 'dns-notes').out, /already a Kern project/);
+
+  // Commands find a page by name from a folder that has nothing to do with it.
+  const away = folder('away');
+  assert.equal(run(away, 'custom', 'dns-notes', '--json').code, 0);
+  assert.equal(run(away, 'doctor', 'dns-notes', '--json').json().checks.find((c) => c.name === 'Project').state, 'ready');
+  // A folder of that name here wins over the pages folder.
+  fs.mkdirSync(path.join(home, 'local'));
+  assert.equal(run(work, 'doctor', 'local', '--json').json().checks.find((c) => c.name === 'Project').state, 'ready');
+  fs.rmdirSync(path.join(home, 'local'));
+  const wrong = run(away, 'check', 'nope');
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.err, /pages folder/);
+  assert.match(wrong.err, /dns-notes/, 'the error lists the pages there are');
+  const none = run(away, 'check');
+  assert.equal(none.code, 1);
+  assert.match(none.err, /dns-notes/);
+
+  const list = run(away, 'pages', '--json').json();
+  assert.deepEqual(list.pages, [{ name: 'dns-notes', title: 'DNS notes', format: 'explainer' }]);
+  assert.match(run(away, 'doctor').out, /Pages folder: .*1 page/);
+  // A project is not a pages folder.
+  assert.equal(run(away, 'pages', path.join(home, 'dns-notes')).code, 1);
+
+  // KERN_PAGES wins for one command; --unset goes back to pages made where init runs.
+  assert.equal(kernWith({ ...env, KERN_PAGES: work }, away, 'pages', '--json').json().pages[0].name, 'local');
+  assert.equal(run(away, 'pages', '--unset').code, 0);
+  assert.equal(run(away, 'pages', '--json').json().home, null);
+  assert.equal(run(folder('plain'), 'init').code, 0, 'without a pages folder, init starts a page where it is run');
 });
 
 test('commands find the project from a folder inside it, take one as an argument, and say what to do outside one', () => {

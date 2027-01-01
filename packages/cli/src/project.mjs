@@ -1,9 +1,10 @@
 // A Kern project: one page in a folder of its own. Starting one, turning an older page into one,
 // and bringing a project's copy of the kit in step with the installed Kern before it is built.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { KernError, MARK, findProject, kitDir, modulesDir, root, settings, show, tokensDir, version } from './paths.mjs';
+import { KernError, MARK, config, configFile, findProject, isName, kitDir, modulesDir, pagesHome, pagesIn, root, settings, show, tokensDir, version } from './paths.mjs';
 
 const starter = path.join(root, 'starter');
 export const THEME = 'relay';
@@ -129,7 +130,12 @@ const words = (s) => s.split(/[-_ ]+/).filter(Boolean).map((w) => w[0].toUpperCa
  * bring its agent files up to date with the installed Kern.
  */
 export function init(given, { format = 'explainer', title } = {}) {
-  const dir = path.resolve(given ?? '.');
+  const home = pagesHome();
+  // With a pages folder, a name is a page in it; a path (./x, /x, .) is taken as written. A folder
+  // of that name here that is already a project is that project.
+  const named = home && isName(given) && !fs.existsSync(path.join(path.resolve(given), MARK));
+  const dir = named ? path.join(home, given) : path.resolve(given ?? '.');
+  if (!given && home && !findProject(dir)) throw new KernError(`New pages go in your pages folder (${show(home)}), so a new page needs a name.`, 'Start it there with: kern init <name>. To start one in this folder instead: kern init .');
   if (fs.existsSync(path.join(dir, MARK))) {
     const files = agentFiles(dir);
     prepare(dir);
@@ -151,6 +157,33 @@ export function init(given, { format = 'explainer', title } = {}) {
   const files = agentFiles(dir);
   prepare(dir);
   return { dir: show(dir), created: true, kern: 1, theme: THEME, format, wrote: [MARK, 'src/content.mdx', ...(scenes ? ['src/scenes.ts'] : []), ...files.wrote], edit: ['src/content.mdx', ...(scenes ? ['src/scenes.ts'] : [])], next: ['kern catalog', 'kern check'] };
+}
+
+/**
+ * The pages folder: show it with the pages in it, set it, or unset it. It is the user's setting,
+ * kept outside any project.
+ */
+export function pages(given, { unset = false } = {}) {
+  if (unset || given) {
+    const next = { ...config() };
+    if (unset) delete next.pages;
+    else {
+      const dir = path.resolve(given.startsWith('~/') ? path.join(os.homedir(), given.slice(2)) : given);
+      if (findProject(dir)) throw new KernError(`${show(dir)} is a Kern project; the pages folder holds projects, it is not one.`, `Use the folder above it: kern pages ${show(path.dirname(findProject(dir)))}`);
+      fs.mkdirSync(dir, { recursive: true });
+      next.pages = dir;
+    }
+    fs.mkdirSync(path.dirname(configFile()), { recursive: true });
+    fs.writeFileSync(configFile(), `${JSON.stringify(next, null, 2)}\n`);
+  }
+  const home = pagesHome();
+  const fromEnv = !!process.env.KERN_PAGES;
+  const list = pagesIn(home).map((name) => {
+    const dir = path.join(home, name);
+    const text = fs.existsSync(path.join(dir, 'src', 'content.mdx')) ? fs.readFileSync(path.join(dir, 'src', 'content.mdx'), 'utf8') : '';
+    return { name, title: text.match(/^title:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? '', format: settings(dir).format ?? '' };
+  });
+  return { home: home ? show(home) : null, set: !!(given && !unset), unset, fromEnv, pages: list };
 }
 
 /**

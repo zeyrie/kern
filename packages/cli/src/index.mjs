@@ -2,11 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, kitDir, modulesDir, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
+import { KernError, MARK, browsersDir, cacheDir, checkout, findProject, givenDir, kitDir, modulesDir, pagesHome, pagesIn, projectDir, rel, root, run, settings, show, tokensDir, version } from './paths.mjs';
 import { lint } from './lint.mjs';
-import { formats, init, kitCurrent, migrate, prepare, skillState, themes } from './project.mjs';
+import { formats, init, kitCurrent, migrate, pages, prepare, skillState, themes } from './project.mjs';
 
-export { KernError, lint, init, migrate, formats, themes, version };
+export { KernError, lint, init, migrate, pages, formats, themes, version };
 
 const starter = path.join(root, 'starter');
 const astroBin = path.join(modulesDir, 'astro', 'bin', 'astro.mjs');
@@ -252,7 +252,7 @@ export async function doctor(given) {
   );
   add('Smaller fonts and images', 'ready', 'fonts are cut to each page\'s characters and PNGs repacked on every build');
 
-  const from = path.resolve(given ?? '.');
+  const from = givenDir(given);
   const dir = findProject(from);
   if (!dir) {
     const old = fs.existsSync(path.join(from, 'src', 'pages', '[...lang].astro'));
@@ -268,6 +268,8 @@ export async function doctor(given) {
     const stale = skill.filter((k) => k.state !== 'current');
     add('Skill for agents', stale.length ? 'blocked' : 'ready', stale.length ? stale.map((k) => `${k.place}: ${k.state}`).join('; ') : `current in ${skill.map((k) => k.place).join(' and ')}`, stale.length ? 'Write the installed Kern\'s skill into the project: kern init' : undefined);
   }
+  const home = pagesHome();
+  add('Pages folder', 'note', home ? `${show(home)}, ${pagesIn(home).length} page(s): kern init <name> starts a page there, and its pages can be named from any folder (kern serve <name>)` : 'not set: pages are made where you run kern init', home ? undefined : 'Optional. To keep every page in one place: kern pages <folder>');
   const onPath = (bin) => (process.env.PATH ?? '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)));
   const agents = [['opencode', 'OpenCode'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor-agent', 'Cursor']].filter(([bin]) => onPath(bin)).map(([, name]) => name);
   add('Agents on this machine', 'note', agents.length ? `${agents.join(', ')}: each finds the skill in the project folder` : 'none of OpenCode, Claude Code, Codex or Cursor found on the PATH; any agent that reads AGENTS.md can still write the page');
