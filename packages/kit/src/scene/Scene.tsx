@@ -14,11 +14,11 @@
 // work (`focus`) or the line it stopped on (`held`), and the whole panel can step back (`dim`)
 // while it is suspended. With a meter and its note, that is enough to show something being
 // paused, saved, restarted and resumed.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { play, unlock, type Cue } from '../sound.ts';
+import type { Cue } from '../sound.ts';
 import { tokens } from '../code.ts';
-import { useKeys, useRewind } from '../replay.tsx';
+import { still as atRest, useKeys, usePlayClock } from '../replay.tsx';
 import './scene.css';
 
 export type Tone = 'muted' | 'accent' | 'positive' | 'caution' | 'negative' | 'info';
@@ -88,18 +88,6 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
 
   // A still (one step, complete) or a moment on the timeline.
   const [still, setStill] = useState<number | null>(initialStep);
-  const [clock, setClock] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  // Waiting to be played for the first time, under the large play button.
-  const [idle, setIdle] = useState(false);
-  const [reduced, setReduced] = useState(false);
-  const now = useRef(0);
-  const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const seek = (value: number) => {
-    now.current = value;
-    setClock(value);
-  };
 
   const cues = useMemo(() => {
     const out: { at: number; cue: Cue }[] = [];
@@ -110,38 +98,38 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
     out.push({ at: total - 1, cue: 'done' });
     return out;
   }, [steps, dwell, leave, land, total]);
+  const stops = useMemo(() => steps.map((_, i) => (i + 1) * dwell), [steps, dwell]);
+  // The moments worth checking: each packet half-way along its link, and the panel it reached lit.
+  const marks = useMemo(() => {
+    const out: Record<string, number> = {};
+    steps.forEach((step, i) => {
+      if (!step.links?.some((l) => l.packet)) return;
+      out[`step-${i + 1}-send`] = i * dwell + leave + (land - leave) / 2;
+      out[`step-${i + 1}-land`] = i * dwell + land + 300;
+    });
+    return out;
+  }, [steps, dwell, leave, land]);
+
+  // The clock starts at 0 and stays there until played: before that the figure shows its still.
+  const play = usePlayClock({
+    total,
+    initial: 0,
+    stops,
+    cues,
+    marks,
+    keys: false,
+    onSeek: (ms) => {
+      setStill(null);
+      play.hold(ms);
+    },
+  });
+  const { t: clock, playing, idle, reduced, now, rw } = play;
 
   useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(query.matches);
     // `kern check` asks for stills, so its screenshots show the figure's still.
     // A reader who can play it finds it at the start, nothing having happened yet.
-    if (!query.matches && !(window as { kernStill?: boolean }).kernStill) {
-      setStill(null);
-      setIdle(true);
-    }
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
+    if (!atRest()) setStill(null);
   }, []);
-
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let before = performance.now();
-    const tick = (time: number) => {
-      const from = now.current;
-      // The first frame's time can be a little before `before`.
-      const to = Math.min(total, from + clamp(time - before, 0, 64));
-      before = time;
-      for (const c of cues) if (c.at > from && c.at <= to) play(c.cue);
-      seek(to);
-      if (to >= total) return setPlaying(false);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, total, cues]);
 
   // Each panel keeps room for its longest state, so nothing below it moves as the states change.
   const rows = (id: string) => Math.max(...steps.map((s) => (s.panels[id]?.lines?.length ?? 0) + (s.panels[id]?.meter ? (s.panels[id]!.meter!.note ? 2 : 1) : 0)));
@@ -165,45 +153,34 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
 
   // Pressing a control is also what lets the browser start sound.
   const start = (from: number) => {
-    unlock();
-    seek(from);
     setStill(null);
-    setIdle(false);
-    setPlaying(true);
+    play.play(from);
   };
-  // A replay un-plays the figure first: its clock runs back under a band of distortion.
-  const rw = useRewind(stage, now, total, seek, () => setPlaying(true));
   const replay = () => {
-    if (idle || reduced) return start(0);
-    unlock();
-    setPlaying(false);
-    // From a still, rewind from the end of that step.
     if (still !== null) {
-      seek((still + 1) * dwell);
       setStill(null);
+      // From a still, rewind from the end of that step.
+      if (!idle && !reduced) play.hold((still + 1) * dwell);
     }
-    if (now.current <= 0) return start(0);
-    rw.begin();
+    play.replay();
   };
   const toggle = () => {
     if (rw.rewinding) return;
-    if (playing) return setPlaying(false);
+    if (playing) return play.pause();
     if (finished && !idle) return replay();
     // Paused part-way: carry on. From a still: play from that step; from the end or before the first play: from the start.
     if (moving && !finished) return start(now.current);
     start(idle || finished ? 0 : index * dwell);
   };
   const go = (i: number) => {
-    setPlaying(false);
-    rw.cancel();
-    setIdle(false);
+    play.hold();
     setStill(i);
   };
 
-  useKeys(root, toggle, replay);
+  useKeys(play.rootProps.ref, toggle, replay);
 
   return (
-    <div className="kern-scene" ref={root} data-kern-rewind={rw.rewinding || undefined} data-kern-steps data-kern-sound data-idle={idle || undefined}>
+    <div className="kern-scene" {...play.rootProps} data-kern-steps data-kern-sound>
       <div className="kern-scene-head">
         <p className="kern-tag">{title}</p>
         <button type="button" className="kern-tag kern-scene-play" onClick={toggle} data-kern-play data-kern-tip="Space · R to replay" data-kern-tip-end>
@@ -212,7 +189,7 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
         </button>
       </div>
 
-      <div className="kern-scene-stage" ref={stage} style={rw.style}>
+      <div className="kern-scene-stage" {...play.stageProps}>
         <div className="kern-scene-row">
           {panels.map((panel, i) => {
             const part = role(i);
@@ -318,9 +295,10 @@ export default function Scene({ title, panels, steps, initialStep = 0, dwell = 2
         )}
       </div>
 
+      {/* The progress line over the current step is gone at the step's last moment, so a played step ends on its still. */}
       <ol className="kern-scene-steps">
         {steps.map((s, i) => (
-          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished ? ({ '--kern-progress': local / dwell } as React.CSSProperties) : undefined}>
+          <li key={i} data-done={i < index || (moving && finished) || undefined} style={flowing && i === index && !finished && local < dwell - 1 ? ({ '--kern-progress': local / dwell } as React.CSSProperties) : undefined}>
             <button type="button" onClick={() => go(i)} data-kern-step aria-current={i === index ? 'step' : undefined}>
               <span className="kern-scene-step-no">{i + 1}</span>
               <span className="kern-tag">{s.label}</span>

@@ -196,9 +196,13 @@ Sources that break it, and what to do instead:
 that wants only rewind keeps working. `usePlayClock` calls them.
 
 It is built from the proving page's `usePlayClock` (clock, hydrate-to-start, autoplay on view, `hold`, `stops`
-with reduced-motion stepping, cues, the seek hook), generalised for the kit's figures:
+with reduced-motion stepping, cues, the seek hook), generalised for the kit's figures. As built (U2):
 
 ```ts
+export const still: () => boolean;    // window.kernStill, or prefers-reduced-motion
+export const seeking: () => boolean;  // window.kernSeek
+export interface KernClock { /* §1.2 */ }
+
 export type PlayOptions = {
   total: number;
   /** data-kern-clock's value: the figure's name in kern check's messages. */
@@ -208,28 +212,38 @@ export type PlayOptions = {
   autoplay?: 'press' | 'view';
   /** t before hydration, under still() and under kernSeek until a seek. Default total: the finished picture. */
   initial?: number;
-  /** Step ends, ms, ascending. Gives `steps` and the marks step-1 … step-N (each at its end - 1). */
+  /** Step ends, ms, ascending. Gives `steps` and the marks step-1 … step-N (each at its end - 1; the last at total). */
   stops?: number[];
-  /** Under reduced motion: 'steps' (default when stops are given) moves from stop to stop, holding each `stopHold`;
-   *  'end' (otherwise) shows only the finished picture. */
-  reducedPlay?: 'steps' | 'end';
+  /** What Play does under reduced motion. 'time' (default): plays in time, and the figure maps t itself (the kit's
+   *  figures show each step as a still). 'steps': moves from stop to stop, holding each `stopHold`. 'end': shows only
+   *  the finished picture. */
+  reducedPlay?: 'time' | 'steps' | 'end';
   stopHold?: number;               // default 1600
   /** Playback speed (Trace's `speed`). */
   speed?: number;
+  /** Sounds at points on the timeline, played while the clock plays through them (never on a seek or a rewind). */
   cues?: { at: number; cue: Cue }[];
-  /** Named moments (§1.4). Merged with the step-N marks from stops; a name given here wins. */
+  /** Called on every frame while playing (never on a seek or a rewind), for sound that follows spans rather than
+   *  points (Trace's and Sequence's typing). Never for drawing. */
+  onTick?: (from: number, to: number) => void;
+  /** Named moments (§1.4). Merged with the step-N marks from stops; a name given here wins. Rounded to whole ms. */
   marks?: Record<string, number>;
   /** What a seek does, when the figure has more than a clock (a still step to leave). Default: hold(ms). */
   onSeek?: (ms: number) => void;
+  /** Called each time it starts playing. */
   onStart?: () => void;
+  /** false: the figure wires Space and R itself with useKeys, around its own toggle and replay. Default true. */
+  keys?: boolean;
 };
 
 export type Play = {
-  t: number; playing: boolean; busy: boolean; finished: boolean; idle: boolean; ready: boolean;
+  t: number; now: MutableRefObject<number>;
+  playing: boolean; busy: boolean; finished: boolean; idle: boolean; ready: boolean; reduced: boolean;
   touched: MutableRefObject<boolean>; started: MutableRefObject<boolean>;
   rw: ReturnType<typeof useRewind>;
   play(from?: number): void; pause(): void; toggle(): void; replay(): void;
   hold(at?: number): void;
+  /** go(k) is 0-based: rests at the end of step k (step-(k+1)). */
   steps: { done: number; count: number; go(k: number): void } | null;
   /** Spread on the figure's root: ref, data-kern-clock, data-kern-rewind, data-idle. */
   rootProps: { ref: RefObject<HTMLDivElement | null>; 'data-kern-clock': string; 'data-kern-rewind'?: true; 'data-idle'?: true };
@@ -242,21 +256,25 @@ export function usePlayClock(o: PlayOptions): Play;
 
 What it does, in the order of the code:
 
-1. **State:** `t`, `playing`, `idle`, `ready`, plus a `now` ref, `touched` and `started`. It starts at `initial`
-   (default `total`), so the server render and the first client render are the finished picture.
+1. **State:** `t`, `playing`, `idle`, `ready`, `reduced` (following the media query as it changes), plus a `now` ref,
+   `touched` and `started`. It starts at `initial` (default `total`), so the server render and the first client
+   render are the finished picture.
 2. **Hydrated:** under `still()` (kernStill or reduced motion), or `seeking()`, it stays at `initial` and never
    autoplays. Otherwise it goes back to 0 and sets `idle`. `ready` is set after two frames. With `autoplay: 'view'`
    an IntersectionObserver (40 %, or 40 % of the window) starts it once, unless the reader touched the figure.
-3. **The frame loop:** while `playing`, `t += min(64, dt) × speed`. Cues between the last `t` and the new one are
-   played. With `stops` and reduced motion it steps from stop to stop instead. It ends at `total`.
-4. **Rewind and keys:** `useRewind(stage, now, total, seek, start)` and `useKeys(root, toggle, replay)`, as the five
-   figures use them now.
+3. **The frame loop:** while `playing`, `t += clamp(dt, 0, 64) × speed`. Cues between the last `t` and the new one
+   are played, then `onTick(from, to)`. Under reduced motion `reducedPlay` decides: `'time'` as with motion,
+   `'steps'` from stop to stop, `'end'` straight to `total`. It ends at `total`.
+4. **Rewind and keys:** `useRewind(stage, now, total, set, () => setPlaying(true))`, and, unless `keys: false`,
+   `useKeys(root, toggle, replay)`. `replay()` plays from 0 when waiting, at 0 or under reduced motion; otherwise it
+   rewinds, then plays. `hold(at)` stops play and any rewind and rests at `at`.
 5. **The handle:** under `seeking()`, a `useEffect` with no dependency list puts a fresh `kernClock` on
-   `root.current` after every render. `seek(ms)` stores a resolver, calls `onSeek ?? hold` with the clamped ms, and
-   resolves from an effect once `t === ms` has rendered, after two `requestAnimationFrame`s. `seek` never plays a cue
-   and never starts a rewind.
-6. **Reduced motion and seek:** a figure that maps `t` to stop ends under reduced motion (Trace does, at
-   `Trace.tsx:388`) does the same when sought. The check sweeps only its motion variants (§3.3).
+   `root.current` after every render. `seek(ms)` stores a resolver, calls `onSeek ?? hold` with the clamped ms, forces
+   a render (so a seek to where it already is resolves too), and resolves from that effect once `t === ms` has
+   rendered, after two `requestAnimationFrame`s. `seek` never plays a cue, never calls `onTick` and never starts a
+   rewind; it sets `touched`, so nothing autoplays afterwards.
+6. **Reduced motion and seek:** a figure that maps `t` to stop ends under reduced motion (Trace does) does the same
+   when sought. The check sweeps only its motion variants (§3.3).
 
 What is deliberately *not* in the kit hook: the proving page's `PlayBox`, `PlayControls` (its control look) and
 `useSaid` (its live sentence). They are components, not the contract. They can be promoted later as a figure frame,
@@ -266,17 +284,28 @@ Its opening comment states the time-purity rule (§1.5) in four lines, with an e
 
 ### 2.2 The five kit figures
 
-Each one drops its own `clock`, `playing`, `idle`, `now`, `seek`, frame loop and `kernStill` test (about 50–70
-lines each) and calls `usePlayClock`. Each keeps its own `reduced` mapping and, except Trace, its `still` step state.
-Each adds `{...play.rootProps}` to its root, which gives it `data-kern-clock`, and passes its marks (§1.4):
+Each one drops its own `clock`, `playing`, `idle`, `reduced`, `now`, `seek`, frame loop and `kernStill` test (about
+50–70 lines each) and calls `usePlayClock`. Each keeps its own reduced mapping (reading `play.reduced`) and, except
+Trace, its `still` step state, cleared on hydration unless `still()`. Each spreads `{...play.rootProps}` on its root
+(which gives it `data-kern-clock`) and `{...play.stageProps}` on its stage, and passes its marks (§1.4). Each keeps its
+own controls: it passes `keys: false` and calls `useKeys` with its own `toggle` and `replay`, built from the hook's
+`play`, `pause`, `hold` and `replay` (Scene's replay from a still holds at the end of that step first, then
+`play.replay()`).
 
 | File | Clock options | Seek | Notes |
 |---|---|---|---|
-| `trace/Trace.tsx` (lines 288–337, 340, 407–436) | `total`, `speed`, `cues` (the typing cue is a span, not a point: keep it in an `onTick` of its own, or turn each typing span into `type` cues 90 ms apart; the builder picks the second only if it sounds the same) | default `hold` | `jump()` becomes `play.hold(stepEnd)`. No still state. |
-| `scene/Scene.tsx` (89–203) | `total = steps.length × dwell`, `stops`, `cues`, `autoplay: 'press'` | `onSeek: ms => { setStill(null); play.hold(ms) }` | `initialStep` still stays for the first render and no-JS. |
-| `sequence/Sequence.tsx` (177–279) | `total`, `stops` = each variant's end, `cues` (+ typing, as Trace) | as Scene | The glass positions are measured in a layout effect. `seek` resolves after two frames, so they are in place. |
-| `gates/Gates.tsx` (96–240) | `total = cases × dwell`, `stops`, `cues` | as Scene | |
-| `cycle/Cycle.tsx` (80–229) | `total = steps × dwell`, `stops`, `cues` | as Scene | |
+| `trace/Trace.tsx` | `total`, `speed`, `cues`, `stops` = the main transcript's step ends, `onTick` for the typing sound (kept as a span, so it sounds as before) | default `hold` | `jump()` is `play.hold(stepEnd)`; the last step's mark is what `jump` seeks (the main transcript's total with `versus`). Its `held` (paused) state stays its own. No still state. |
+| `scene/Scene.tsx` | `total = steps.length × dwell`, `initial: 0`, `stops`, `cues` | `onSeek: ms => { setStill(null); play.hold(ms) }` | `initialStep` still stays for the first render and no-JS. |
+| `sequence/Sequence.tsx` | `total`, `initial: 0`, `stops` = each variant's end, `cues`, `onTick` (typing, as Trace) | as Scene | The glass positions are measured in a layout effect. `seek` resolves after two frames, so they are in place. |
+| `gates/Gates.tsx` | `total = cases × dwell`, `initial: 0`, `stops`, `cues` | as Scene | `step-N-hit` is the first deciding gate (a risk that fires, a fit that falls short) lighting; none when no gate decides. |
+| `cycle/Cycle.tsx` | `total = steps × dwell`, `initial: 0`, `stops`, `cues` | as Scene | `step-N-send` only for a step whose marker travels. |
+
+**Step ends against stills (measured in U2, fixture of all five at 1440, 0-pixel threshold):** Trace: every step
+equal. Gates and Cycle: equal once the progress line over the current step is gone at the step's last moment (the
+played side; done in U2, a reader can't see one frame of it). Still different, each a design choice left to the
+owner: Scene's packet fades out as it lands while its still shows it resting on the link (every step); Sequence's
+iris is closed at the end of a variant that another follows; and at `total` the played Scene and Cycle mark the
+last log line done while the last step's still shows it active.
 
 **No change a reader can see.** This is proven with the baseline diff, not by eye. U1 (§7.1) lands first. Then
 baselines of `pages/` and the owner's pages folder are taken with the 0.1.7 kit. After U2, `kern diff` has to
